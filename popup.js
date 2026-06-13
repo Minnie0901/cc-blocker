@@ -17,7 +17,19 @@ let currentColor = 'neutral';
 
 function sendToTab(msg) {
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-    if (tabs[0]) chrome.tabs.sendMessage(tabs[0].id, msg);
+    const tab = tabs[0];
+    if (!tab || !tab.id) return;
+
+    chrome.tabs.sendMessage(tab.id, msg, () => {
+      if (!chrome.runtime.lastError) return;
+
+      chrome.scripting.insertCSS({ target: { tabId: tab.id }, files: ['overlay.css'] }, () => {
+        chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] }, () => {
+          if (chrome.runtime.lastError) return;
+          chrome.tabs.sendMessage(tab.id, msg);
+        });
+      });
+    });
   });
 }
 

@@ -13,6 +13,7 @@ cc-blocker-project/
 ├── overlay.css        # Minimal base CSS (visual styles applied inline by content.js)
 ├── popup.html         # Toolbar popup UI
 ├── popup.js           # Popup logic — sends messages to content.js
+├── preview.html       # Local preview page for testing the blocker UI
 ├── icon16.png         # Toolbar icon (16×16)
 ├── icon48.png         # Extension management icon (48×48)
 ├── icon128.png        # Chrome Web Store icon (128×128)
@@ -27,8 +28,26 @@ cc-blocker-project/
 2. Enable **Developer mode** (top-right toggle)
 3. Click **Load unpacked** and select this project folder
 4. The CC Blocker icon appears in your toolbar
+5. Pin CC Blocker from Chrome's extensions menu if you want quick access
 
 After any code edit, go to `chrome://extensions` and click the **↺ refresh** button on the extension card.
+
+## How to use
+
+1. Open a normal website, such as YouTube, Netflix, Coursera, or another video page.
+2. Click the CC Blocker extension icon.
+3. The blocker appears near the bottom of the page.
+4. Drag the blocker to cover subtitles.
+5. Click the blocker once to show the toolbar.
+6. Use the toolbar to change style, color, or reset position.
+7. Click the top-right `x` on the blocker to temporarily hide it.
+8. Double-click anywhere on the page to bring it back.
+
+Notes:
+
+- Chrome blocks extensions on internal pages such as `chrome://extensions`, Chrome Web Store, and some browser system pages.
+- For local `file://` pages, open the extension card in `chrome://extensions` and enable **Allow access to file URLs**.
+- If the blocker does not appear on an already-open tab, click the extension icon once. The popup will try to inject the blocker into the current tab automatically.
 
 ---
 
