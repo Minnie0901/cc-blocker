@@ -18,6 +18,9 @@ cc-blocker-project/
 ├── icon16.png         # Toolbar icon (16×16)
 ├── icon48.png         # Extension management icon (48×48)
 ├── icon128.png        # Chrome Web Store icon (128×128)
+├── icon-preview.png   # Local icon preview sheet
+├── scripts/
+│   └── generate_icons.py # Regenerates the extension icon set
 └── README.md          # This file
 ```
 
