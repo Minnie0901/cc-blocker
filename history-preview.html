@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CC Blocker History Preview</title>
+<link rel="stylesheet" href="./overlay.css">
+<style>
+* { box-sizing: border-box; }
+body {
+  min-height: 100vh;
+  margin: 0;
+  font-family: ui-rounded, "Avenir Next", "Segoe UI", sans-serif;
+  color: #f8fafc;
+  background:
+    linear-gradient(rgba(7, 10, 16, 0.58), rgba(7, 10, 16, 0.62)),
+    url("https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1800&q=80") center / cover fixed;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 24px;
+  background: rgba(6, 10, 18, 0.82);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.brand { font-weight: 760; }
+.panel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.panel button,
+.panel label {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  font: 700 12px/1 ui-rounded, "Avenir Next", sans-serif;
+}
+.panel button { cursor: pointer; }
+.panel input { accent-color: #1d8a72; }
+.stage {
+  min-height: calc(100vh - 65px);
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+}
+.video {
+  width: min(980px, 94vw);
+  aspect-ratio: 16 / 9;
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.46);
+  background:
+    linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(248, 113, 113, 0.18)),
+    url("https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1600&q=80") center / cover;
+}
+.caption {
+  position: absolute;
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%);
+  width: min(760px, 84%);
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.62);
+  text-align: center;
+  font-size: clamp(18px, 2.6vw, 30px);
+  line-height: 1.25;
+}
+.note {
+  margin-top: 16px;
+  color: rgba(255, 255, 255, 0.76);
+  text-align: center;
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">CC Blocker History Preview</div>
+  <div class="panel">
+    <button id="enable-btn" type="button">Enable plugin</button>
+    <label><input id="history-toggle" type="checkbox"> Remember layout</label>
+  </div>
+</header>
+<main class="stage">
+  <div>
+    <div class="video">
+      <div class="caption">Add blockers, hide them, then click Enable plugin again.</div>
+    </div>
+    <p class="note">Default: one centered blocker. With Remember layout on: previous blockers return.</p>
+  </div>
+</main>
+<script>
+(() => {
+  const TINT = { r: 10, g: 10, b: 12 };
+  const pattern = `repeating-linear-gradient(45deg,rgba(${TINT.r},${TINT.g},${TINT.b},0.40) 0,rgba(${TINT.r},${TINT.g},${TINT.b},0.40) 2px,transparent 2px,transparent 9px),repeating-linear-gradient(-45deg,rgba(${TINT.r},${TINT.g},${TINT.b},0.28) 0,rgba(${TINT.r},${TINT.g},${TINT.b},0.28) 2px,transparent 2px,transparent 9px)`;
+  const enableBtn = document.getElementById('enable-btn');
+  const historyToggle = document.getElementById('history-toggle');
+  let blockers = [];
+  let remembered = [];
+  let active = null;
+
+  function centerState(width = 560, height = 52) {
+    return {
+      visible: true,
+      width,
+      height,
+      x: Math.round((window.innerWidth - width) / 2),
+      y: Math.round((window.innerHeight - height) / 2),
+    };
+  }
+
+  function stateOf(blocker) {
+    return {
+      visible: !blocker.el.classList.contains('cc-blocker-hidden'),
+      x: parseInt(blocker.el.style.left, 10),
+      y: parseInt(blocker.el.style.top, 10),
+      width: blocker.el.offsetWidth,
+      height: blocker.el.offsetHeight,
+    };
+  }
+
+  function saveRemembered() {
+    if (historyToggle.checked) remembered = blockers.map(stateOf);
+  }
+
+  function clear() {
+    blockers.forEach((blocker) => blocker.el.remove());
+    blockers = [];
+    active = null;
+  }
+
+  function createBlocker(state) {
+    const blocker = { el: document.createElement('div'), dragging: false, dx: 0, dy: 0 };
+    blocker.el.className = 'cc-blocker-overlay';
+    blocker.el.style.left = `${state.x}px`;
+    blocker.el.style.top = `${state.y}px`;
+    blocker.el.style.width = `${state.width}px`;
+    blocker.el.style.height = `${state.height}px`;
+    blocker.el.style.background = pattern;
+    blocker.el.style.backdropFilter = 'blur(6px) brightness(0.5) saturate(0.3)';
+    blocker.el.style.webkitBackdropFilter = 'blur(6px) brightness(0.5) saturate(0.3)';
+
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'cc-blocker-add';
+    add.textContent = '+';
+    add.title = 'Add another blocker';
+    add.onclick = (event) => {
+      event.stopPropagation();
+      const base = stateOf(blocker);
+      createBlocker({ ...base, visible: true, x: base.x + 28, y: base.y - 28 });
+      saveRemembered();
+    };
+
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'cc-blocker-close';
+    close.textContent = 'x';
+    close.title = 'Temporarily hide this blocker';
+    close.onclick = (event) => {
+      event.stopPropagation();
+      blocker.el.classList.add('cc-blocker-hidden');
+      saveRemembered();
+    };
+
+    const hint = document.createElement('span');
+    hint.className = 'cc-blocker-hint';
+    hint.textContent = 'Drag to move';
+
+    blocker.el.append(add, close, hint);
+    document.body.appendChild(blocker.el);
+    blockers.push(blocker);
+    active = blocker;
+
+    blocker.el.addEventListener('mousedown', (event) => {
+      if (event.target.closest('button')) return;
+      blocker.dragging = true;
+      blocker.dx = event.clientX - parseInt(blocker.el.style.left, 10);
+      blocker.dy = event.clientY - parseInt(blocker.el.style.top, 10);
+      active = blocker;
+      event.preventDefault();
+    });
+    return blocker;
+  }
+
+  document.addEventListener('mousemove', (event) => {
+    const blocker = active;
+    if (!blocker || !blocker.dragging) return;
+    blocker.el.style.left = `${Math.max(0, Math.min(window.innerWidth - blocker.el.offsetWidth, event.clientX - blocker.dx))}px`;
+    blocker.el.style.top = `${Math.max(0, Math.min(window.innerHeight - blocker.el.offsetHeight, event.clientY - blocker.dy))}px`;
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (active && active.dragging) saveRemembered();
+    if (active) active.dragging = false;
+  });
+
+  function enablePlugin() {
+    if (historyToggle.checked && remembered.length) {
+      clear();
+      remembered.forEach((state) => createBlocker({ ...state, visible: true }));
+      return;
+    }
+    const size = blockers[0] ? stateOf(blockers[0]) : centerState();
+    clear();
+    createBlocker(centerState(size.width, size.height));
+  }
+
+  enableBtn.addEventListener('click', enablePlugin);
+  historyToggle.addEventListener('change', () => {
+    if (historyToggle.checked) saveRemembered();
+    else {
+      remembered = [];
+      enablePlugin();
+    }
+  });
+
+  enablePlugin();
+})();
+</script>
+</body>
+</html>

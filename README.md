@@ -14,6 +14,7 @@ cc-blocker-project/
 ├── popup.html         # Toolbar popup UI
 ├── popup.js           # Popup logic — sends messages to content.js
 ├── preview.html       # Local preview page for testing the blocker UI
+├── history-preview.html # Local preview page for testing history behavior
 ├── icon16.png         # Toolbar icon (16×16)
 ├── icon48.png         # Extension management icon (48×48)
 ├── icon128.png        # Chrome Web Store icon (128×128)
@@ -42,6 +43,8 @@ After any code edit, go to `chrome://extensions` and click the **↺ refresh** b
 6. Use the toolbar to change style, color, or reset position.
 7. Click the top-right `x` on the blocker to temporarily hide it.
 8. Double-click anywhere on the page to bring it back.
+
+By default, clicking the extension icon starts fresh with one centered blocker. Turn on **Remember layout** in the popup only when you want CC Blocker to restore the same blockers, positions, and sizes from your last session.
 
 Notes:
 

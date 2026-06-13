@@ -46,6 +46,31 @@ body {
   margin-bottom: 14px;
 }
 
+.option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0 0;
+}
+
+.option-copy {
+  min-width: 0;
+}
+
+.option-title {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 760;
+}
+
+.option-note {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
 .title {
   display: flex;
   align-items: center;
@@ -270,6 +295,17 @@ input:checked + .slider::before {
       <span class="slider"></span>
     </label>
   </header>
+
+  <div class="option-row">
+    <div class="option-copy">
+      <div class="option-title">Remember layout</div>
+      <div class="option-note">Restore last blockers only when this is on.</div>
+    </div>
+    <label class="toggle" title="Remember previous blocker layout">
+      <input type="checkbox" id="history-toggle">
+      <span class="slider"></span>
+    </label>
+  </div>
 
   <section class="section">
     <p class="section-label">Style</p>

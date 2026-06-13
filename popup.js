@@ -1,8 +1,10 @@
 const STORAGE_KEY = 'ccBlockerState';
 const STYLE_KEY = 'ccBlockerStyle';
 const COLOR_KEY = 'ccBlockerColor';
+const HISTORY_KEY = 'ccBlockerRememberHistory';
 
 const visibleToggle = document.getElementById('visible-toggle');
+const historyToggle = document.getElementById('history-toggle');
 const widthSlider = document.getElementById('width-slider');
 const heightSlider = document.getElementById('height-slider');
 const widthVal = document.getElementById('width-val');
@@ -14,6 +16,7 @@ const colorCards = document.querySelectorAll('.color-card');
 
 let currentStyle = 'maze';
 let currentColor = 'neutral';
+let rememberHistory = false;
 
 function sendToTab(msg) {
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
@@ -37,15 +40,26 @@ function updateDot(visible) {
   statusDot.className = 'dot' + (visible ? '' : ' off');
 }
 
-chrome.storage.local.get([STORAGE_KEY, STYLE_KEY, COLOR_KEY], (result) => {
-  const state = { ...(result[STORAGE_KEY] || {}), visible: true };
+chrome.storage.local.get([STORAGE_KEY, STYLE_KEY, COLOR_KEY, HISTORY_KEY], (result) => {
+  rememberHistory = result[HISTORY_KEY] === true;
+  const savedState = result[STORAGE_KEY] || {};
+  const state = rememberHistory
+    ? { ...savedState, visible: true }
+    : {
+        ...savedState,
+        visible: true,
+        x: null,
+        y: null,
+        blockers: [],
+      };
   const style = result[STYLE_KEY] || 'maze';
   const color = result[COLOR_KEY] || 'neutral';
 
   visibleToggle.checked = true;
+  historyToggle.checked = rememberHistory;
   updateDot(true);
   chrome.storage.local.set({ [STORAGE_KEY]: state });
-  sendToTab({ type: 'toggle', visible: true });
+  sendToTab({ type: 'toggle', visible: true, rememberHistory });
 
   if (state.width) { widthSlider.value = state.width; widthVal.textContent = state.width; }
   if (state.height) { heightSlider.value = state.height; heightVal.textContent = state.height; }
@@ -56,7 +70,13 @@ chrome.storage.local.get([STORAGE_KEY, STYLE_KEY, COLOR_KEY], (result) => {
 visibleToggle.addEventListener('change', () => {
   const visible = visibleToggle.checked;
   updateDot(visible);
-  sendToTab({ type: 'toggle', visible });
+  sendToTab({ type: 'toggle', visible, rememberHistory });
+});
+
+historyToggle.addEventListener('change', () => {
+  rememberHistory = historyToggle.checked;
+  chrome.storage.local.set({ [HISTORY_KEY]: rememberHistory });
+  sendToTab({ type: 'history', rememberHistory });
 });
 
 widthSlider.addEventListener('input', () => {
