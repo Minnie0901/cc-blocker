@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CC Blocker Preview</title>
+<link rel="stylesheet" href="./overlay.css">
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #f8fafc;
+  background:
+    linear-gradient(rgba(8, 13, 24, 0.58), rgba(8, 13, 24, 0.62)),
+    url("https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1800&q=80") center / cover fixed;
+}
+
+main {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 28px;
+  background: rgba(4, 9, 18, 0.72);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+}
+
+.brand {
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 13px;
+}
+
+.status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+.stage {
+  display: grid;
+  place-items: center;
+  padding: 34px 20px;
+}
+
+.video-shell {
+  width: min(980px, 94vw);
+  aspect-ratio: 16 / 9;
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #111827;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.44);
+}
+
+.video-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 26% 22%, rgba(255, 255, 255, 0.18), transparent 28%),
+    linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(248, 113, 113, 0.12)),
+    url("https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1600&q=80") center / cover;
+  filter: saturate(0.85);
+}
+
+.caption {
+  position: absolute;
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%);
+  width: min(720px, 82%);
+  padding: 9px 14px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.62);
+  color: white;
+  text-align: center;
+  font-size: clamp(18px, 2.5vw, 28px);
+  line-height: 1.25;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.controls {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 22px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.controls::before {
+  content: "";
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: #ef4444;
+}
+
+.note {
+  margin-top: 18px;
+  max-width: 760px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: center;
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="topbar">
+    <div class="brand">CC Blocker Preview</div>
+    <div class="status">Extension mode simulation</div>
+  </header>
+  <section class="stage">
+    <div>
+      <div class="video-shell">
+        <div class="caption">This sentence should be hidden while you practice listening.</div>
+        <div class="controls"></div>
+      </div>
+      <p class="note">Click the blocker to show tools. Click x to temporarily exit. Double-click anywhere on the page to bring it back.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const TINTS = {
+    neutral: { r: 10, g: 10, b: 12 },
+    red: { r: 229, g: 9, b: 20 },
+    blue: { r: 26, g: 95, b: 214 },
+    white: { r: 240, g: 240, b: 245 },
+  };
+
+  const PATTERNS = {
+    maze: (r, g, b) => `repeating-linear-gradient(45deg,rgba(${r},${g},${b},0.40) 0,rgba(${r},${g},${b},0.40) 2px,transparent 2px,transparent 9px),repeating-linear-gradient(-45deg,rgba(${r},${g},${b},0.28) 0,rgba(${r},${g},${b},0.28) 2px,transparent 2px,transparent 9px)`,
+    frost: (r, g, b) => `rgba(${r},${g},${b},0.10)`,
+    dark: (r, g, b) => `rgba(${r},${g},${b},0.88)`,
+    noise: (r, g, b) => `repeating-linear-gradient(0deg,rgba(${r},${g},${b},0.36) 0,rgba(${r},${g},${b},0.36) 1px,transparent 1px,transparent 3px),repeating-linear-gradient(90deg,rgba(${r},${g},${b},0.28) 0,rgba(${r},${g},${b},0.28) 1px,transparent 1px,transparent 3px)`,
+  };
+
+  const BACKDROP = {
+    maze: 'blur(6px) brightness(0.5) saturate(0.3)',
+    frost: 'blur(16px) brightness(0.72) saturate(0.45)',
+    dark: 'none',
+    noise: 'blur(3px) brightness(0.44) grayscale(0.7)',
+  };
+
+  const overlay = document.createElement('div');
+  overlay.id = 'cc-blocker-overlay';
+  overlay.style.left = 'calc(50vw - 280px)';
+  overlay.style.top = 'calc(50vh + 122px)';
+  overlay.style.width = '560px';
+  overlay.style.height = '52px';
+
+  const toolbar = document.createElement('div');
+  toolbar.id = 'cc-blocker-toolbar';
+
+  let currentStyle = 'maze';
+  let currentColor = 'neutral';
+  let toolsVisible = false;
+  let visible = true;
+  let isDragging = false;
+  let isResizing = false;
+  let dragOffsetX = 0;
+  let dragOffsetY = 0;
+  let pointerStartX = 0;
+  let pointerStartY = 0;
+  let pointerMoved = false;
+  let resizeStartX = 0;
+  let resizeStartY = 0;
+  let resizeStartW = 0;
+  let resizeStartH = 0;
+  let ignoreNextClick = false;
+
+  function applyVisual() {
+    const { r, g, b } = TINTS[currentColor];
+    overlay.style.background = PATTERNS[currentStyle](r, g, b);
+    overlay.style.backdropFilter = BACKDROP[currentStyle];
+    overlay.style.webkitBackdropFilter = BACKDROP[currentStyle];
+    overlay.style.borderColor = `rgba(${r},${g},${b},0.25)`;
+    overlay.style.setProperty('--cc-blocker-accent', `rgb(${r}, ${g}, ${b})`);
+  }
+
+  function updateActive() {
+    toolbar.querySelectorAll('[data-style]').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.style === currentStyle);
+    });
+    toolbar.querySelectorAll('[data-color]').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.color === currentColor);
+    });
+  }
+
+  function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  function button(className, text, title) {
+    const el = document.createElement('button');
+    el.className = className;
+    el.type = 'button';
+    el.textContent = text;
+    el.title = title;
+    return el;
+  }
+
+  [
+    ['maze', 'Maze pattern'],
+    ['frost', 'Frost blur'],
+    ['dark', 'Dark block'],
+    ['noise', 'Noise pattern'],
+  ].forEach(([value, title]) => {
+    const el = button(`cc-blocker-tool-btn cc-blocker-style-${value}`, '', title);
+    el.dataset.style = value;
+    el.onclick = () => {
+      currentStyle = value;
+      applyVisual();
+      updateActive();
+    };
+    toolbar.appendChild(el);
+  });
+
+  const divider = document.createElement('span');
+  divider.className = 'cc-blocker-toolbar-divider';
+  toolbar.appendChild(divider);
+
+  Object.entries(TINTS).forEach(([value, rgb]) => {
+    const el = button('cc-blocker-color-btn', '', value);
+    el.dataset.color = value;
+    el.style.setProperty('--cc-color-swatch', `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`);
+    el.onclick = () => {
+      currentColor = value;
+      applyVisual();
+      updateActive();
+    };
+    toolbar.appendChild(el);
+  });
+
+  const reset = button('cc-blocker-tool-btn', 'R', 'Reset position');
+  reset.onclick = () => {
+    overlay.style.left = 'calc(50vw - 280px)';
+    overlay.style.top = 'calc(50vh + 122px)';
+    overlay.style.width = '560px';
+    overlay.style.height = '52px';
+  };
+  toolbar.appendChild(reset);
+
+  const close = button('cc-blocker-close', 'x', 'Temporarily hide blocker');
+  close.onclick = (event) => {
+    event.stopPropagation();
+    visible = false;
+    toolsVisible = false;
+    overlay.classList.add('cc-blocker-hidden');
+    overlay.classList.remove('cc-blocker-tools-open');
+  };
+
+  const hint = document.createElement('span');
+  hint.id = 'cc-blocker-hint';
+  hint.textContent = 'Drag to move';
+
+  const resize = document.createElement('div');
+  resize.id = 'cc-blocker-resize';
+  resize.title = 'Resize';
+
+  overlay.append(toolbar, close, hint, resize);
+  document.body.appendChild(overlay);
+  applyVisual();
+  updateActive();
+
+  toolbar.addEventListener('click', (event) => event.stopPropagation());
+  toolbar.addEventListener('mousedown', (event) => event.stopPropagation());
+  close.addEventListener('mousedown', (event) => event.stopPropagation());
+  overlay.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (ignoreNextClick) {
+      ignoreNextClick = false;
+      return;
+    }
+    if (!visible) return;
+    toolsVisible = !toolsVisible;
+    overlay.classList.toggle('cc-blocker-tools-open', toolsVisible);
+  });
+  overlay.addEventListener('mousedown', (event) => {
+    if (!visible || event.target.closest('#cc-blocker-toolbar') || event.target.closest('#cc-blocker-resize') || event.target.closest('.cc-blocker-close')) return;
+    const rect = overlay.getBoundingClientRect();
+    isDragging = true;
+    pointerMoved = false;
+    pointerStartX = event.clientX;
+    pointerStartY = event.clientY;
+    dragOffsetX = event.clientX - rect.left;
+    dragOffsetY = event.clientY - rect.top;
+    overlay.style.left = `${rect.left}px`;
+    overlay.style.top = `${rect.top}px`;
+    event.preventDefault();
+  });
+  resize.addEventListener('mousedown', (event) => {
+    const rect = overlay.getBoundingClientRect();
+    isResizing = true;
+    pointerMoved = true;
+    resizeStartX = event.clientX;
+    resizeStartY = event.clientY;
+    resizeStartW = rect.width;
+    resizeStartH = rect.height;
+    overlay.style.left = `${rect.left}px`;
+    overlay.style.top = `${rect.top}px`;
+    event.stopPropagation();
+    event.preventDefault();
+  });
+  document.addEventListener('mousemove', (event) => {
+    if (isDragging) {
+      if (Math.abs(event.clientX - pointerStartX) > 3 || Math.abs(event.clientY - pointerStartY) > 3) pointerMoved = true;
+      if (pointerMoved) {
+        overlay.style.left = `${clamp(event.clientX - dragOffsetX, 0, window.innerWidth - overlay.offsetWidth)}px`;
+        overlay.style.top = `${clamp(event.clientY - dragOffsetY, 0, window.innerHeight - overlay.offsetHeight)}px`;
+      }
+    }
+    if (isResizing) {
+      const rect = overlay.getBoundingClientRect();
+      overlay.style.width = `${Math.round(clamp(resizeStartW + event.clientX - resizeStartX, 80, window.innerWidth - rect.left))}px`;
+      overlay.style.height = `${Math.round(clamp(resizeStartH + event.clientY - resizeStartY, 24, window.innerHeight - rect.top))}px`;
+    }
+  });
+  document.addEventListener('mouseup', () => {
+    if (isDragging || isResizing) {
+      ignoreNextClick = pointerMoved;
+    }
+    isDragging = false;
+    isResizing = false;
+    pointerMoved = false;
+  });
+  document.addEventListener('click', () => {
+    toolsVisible = false;
+    overlay.classList.remove('cc-blocker-tools-open');
+  });
+  document.addEventListener('dblclick', () => {
+    if (visible) return;
+    visible = true;
+    overlay.classList.remove('cc-blocker-hidden');
+  });
+})();
+</script>
+</body>
+</html>
