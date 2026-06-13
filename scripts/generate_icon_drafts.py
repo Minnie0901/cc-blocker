@@ -42,13 +42,16 @@ DRAFTS = [
     },
     {
         "name": "draft-3",
-        "text_alpha": 76,
-        "blocker": (27, 31, 38, 232),
-        "blocker_y": 0.53,
-        "blocker_h": 0.20,
+        "text_alpha": 86,
+        "word_cell": 0.0235,
+        "word_y": 0.20,
+        "blocker": (118, 124, 132, 188),
+        "blocker_gradient": ((152, 156, 162, 184), (82, 88, 96, 204)),
+        "blocker_y": 0.50,
+        "blocker_h": 0.22,
         "radius": 0.035,
-        "border": (20, 24, 31, 230),
-        "shadow": 24,
+        "border": (92, 98, 106, 170),
+        "shadow": 30,
     },
     {
         "name": "draft-4",
@@ -77,15 +80,15 @@ def rounded(draw, box, radius, fill, outline=None, width=1):
     draw.rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=width)
 
 
-def draw_word(draw, c, alpha):
+def draw_word(draw, c, spec):
     word = "BLOCKER"
     cols = sum(len(LETTER_PATTERNS[ch][0]) for ch in word) + (len(word) - 1)
-    cell = int(c * 0.032)
+    cell = int(c * spec.get("word_cell", 0.032))
     width = cols * cell
     height = 5 * cell
     x = int((c - width) / 2)
-    y = int(c * 0.32)
-    color = (25, 29, 34, alpha)
+    y = int(c * spec.get("word_y", 0.32))
+    color = (25, 29, 34, spec["text_alpha"])
 
     for ch in word:
         pattern = LETTER_PATTERNS[ch]
@@ -126,7 +129,23 @@ def draw_focus_blocker(img, spec):
         )
         img.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(max(1, int(c * 0.025)))))
 
-    rounded(draw, box, radius, spec["blocker"])
+    if "blocker_gradient" in spec:
+        mask = Image.new("L", img.size, 0)
+        mask_draw = ImageDraw.Draw(mask)
+        mask_draw.rounded_rectangle(box, radius=radius, fill=255)
+
+        top, bottom = spec["blocker_gradient"]
+        gradient = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        gradient_pixels = gradient.load()
+        span = max(1, y1 - y0)
+        for y in range(y0, y1 + 1):
+            ratio = (y - y0) / span
+            row = tuple(int(top[i] + (bottom[i] - top[i]) * ratio) for i in range(4))
+            for x in range(x0, x1 + 1):
+                gradient_pixels[x, y] = row
+        blocker.alpha_composite(Image.composite(gradient, Image.new("RGBA", img.size, (0, 0, 0, 0)), mask))
+    else:
+        rounded(draw, box, radius, spec["blocker"])
 
     # Focus style: solid dark cover with a very restrained glass edge.
     highlight_h = max(1, int(c * 0.018))
@@ -134,8 +153,15 @@ def draw_focus_blocker(img, spec):
         draw,
         (x0 + int(c * 0.035), y0 + int(c * 0.045), x1 - int(c * 0.035), y0 + int(c * 0.045) + highlight_h),
         int(highlight_h / 2),
-        (255, 255, 255, 72),
+        (255, 255, 255, 88 if "blocker_gradient" in spec else 72),
     )
+    if "blocker_gradient" in spec:
+        rounded(
+            draw,
+            (x0 + int(c * 0.045), y1 - int(c * 0.045), x1 - int(c * 0.045), y1 - int(c * 0.032)),
+            max(1, int(c * 0.006)),
+            (255, 255, 255, 34),
+        )
     rounded(draw, box, radius, None, spec["border"], max(1, int(c * 0.012)))
     img.alpha_composite(blocker)
 
@@ -144,7 +170,7 @@ def make_icon(size, spec):
     c = size * SCALE
     img = Image.new("RGBA", (c, c), (255, 255, 255, 255))
     draw = ImageDraw.Draw(img)
-    draw_word(draw, c, spec["text_alpha"])
+    draw_word(draw, c, spec)
     draw_focus_blocker(img, spec)
     return img.resize((size, size), Image.Resampling.LANCZOS)
 
