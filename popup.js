@@ -2,6 +2,7 @@ const STORAGE_KEY = 'ccBlockerState';
 const STYLE_KEY = 'ccBlockerStyle';
 const COLOR_KEY = 'ccBlockerColor';
 const HISTORY_KEY = 'ccBlockerRememberHistory';
+const ENABLED_KEY = 'ccBlockerEnabled';
 
 const visibleToggle = document.getElementById('visible-toggle');
 const historyToggle = document.getElementById('history-toggle');
@@ -17,6 +18,7 @@ const colorCards = document.querySelectorAll('.color-card');
 let currentStyle = 'maze';
 let currentColor = 'neutral';
 let rememberHistory = false;
+let enabled = false;
 
 function sendToTab(msg) {
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
@@ -40,14 +42,15 @@ function updateDot(visible) {
   statusDot.className = 'dot' + (visible ? '' : ' off');
 }
 
-chrome.storage.local.get([STORAGE_KEY, STYLE_KEY, COLOR_KEY, HISTORY_KEY], (result) => {
+chrome.storage.local.get([STORAGE_KEY, STYLE_KEY, COLOR_KEY, HISTORY_KEY, ENABLED_KEY], (result) => {
   rememberHistory = result[HISTORY_KEY] === true;
+  enabled = result[ENABLED_KEY] === true;
   const savedState = result[STORAGE_KEY] || {};
   const state = rememberHistory
-    ? { ...savedState, visible: true }
+    ? { ...savedState, visible: enabled }
     : {
         ...savedState,
-        visible: true,
+        visible: enabled,
         x: null,
         y: null,
         blockers: [],
@@ -55,11 +58,11 @@ chrome.storage.local.get([STORAGE_KEY, STYLE_KEY, COLOR_KEY, HISTORY_KEY], (resu
   const style = result[STYLE_KEY] || 'maze';
   const color = result[COLOR_KEY] || 'neutral';
 
-  visibleToggle.checked = true;
+  visibleToggle.checked = enabled;
   historyToggle.checked = rememberHistory;
-  updateDot(true);
+  updateDot(enabled);
   chrome.storage.local.set({ [STORAGE_KEY]: state });
-  sendToTab({ type: 'toggle', visible: true, rememberHistory });
+  sendToTab({ type: 'sync', enabled, rememberHistory });
 
   if (state.width) { widthSlider.value = state.width; widthVal.textContent = state.width; }
   if (state.height) { heightSlider.value = state.height; heightVal.textContent = state.height; }
@@ -68,9 +71,10 @@ chrome.storage.local.get([STORAGE_KEY, STYLE_KEY, COLOR_KEY, HISTORY_KEY], (resu
 });
 
 visibleToggle.addEventListener('change', () => {
-  const visible = visibleToggle.checked;
-  updateDot(visible);
-  sendToTab({ type: 'toggle', visible, rememberHistory });
+  enabled = visibleToggle.checked;
+  updateDot(enabled);
+  chrome.storage.local.set({ [ENABLED_KEY]: enabled });
+  sendToTab({ type: 'toggle', enabled, visible: enabled, rememberHistory });
 });
 
 historyToggle.addEventListener('change', () => {

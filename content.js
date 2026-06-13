@@ -1,5 +1,5 @@
 (() => {
-  const SCRIPT_VERSION = 'history-layout-v1';
+  const SCRIPT_VERSION = 'global-enabled-v1';
   if (window.__ccBlockerVersion === SCRIPT_VERSION) return;
   window.__ccBlockerVersion = SCRIPT_VERSION;
   window.__ccBlockerLoaded = true;
@@ -9,6 +9,7 @@
   const STYLE_KEY = 'ccBlockerStyle';
   const COLOR_KEY = 'ccBlockerColor';
   const HISTORY_KEY = 'ccBlockerRememberHistory';
+  const ENABLED_KEY = 'ccBlockerEnabled';
 
   const DEFAULT_BLOCKER = { visible: true, x: null, y: null, width: 560, height: 52 };
   const DEFAULT_STYLE = 'maze';
@@ -23,6 +24,7 @@
   let currentStyle = DEFAULT_STYLE;
   let currentColor = DEFAULT_COLOR;
   let rememberHistory = false;
+  let extensionEnabled = false;
 
   const TINTS = {
     neutral: { r: 10, g: 10, b: 12 },
@@ -88,13 +90,15 @@
   }
 
   function readState(callback) {
-    chrome.storage.local.get([STORAGE_KEY, STYLE_KEY, COLOR_KEY, HISTORY_KEY], (result) => {
+    chrome.storage.local.get([STORAGE_KEY, STYLE_KEY, COLOR_KEY, HISTORY_KEY, ENABLED_KEY], (result) => {
       const useHistory = result[HISTORY_KEY] === true;
+      const enabled = result[ENABLED_KEY] === true;
       callback(
         normalizeStoredState(result[STORAGE_KEY] || DEFAULT_BLOCKER, useHistory),
         result[STYLE_KEY] || DEFAULT_STYLE,
         result[COLOR_KEY] || DEFAULT_COLOR,
         useHistory,
+        enabled,
       );
     });
   }
@@ -158,6 +162,29 @@
     setBlockerVisible(blocker, visible, false);
     saveState();
     return blocker;
+  }
+
+  function disableBlockers(persist = true) {
+    if (blockers.length) setAllVisible(false, persist);
+    clearBlockers();
+  }
+
+  function restoreStoredBlockers(visible = true, enabledOverride = null) {
+    readState((storedBlockers, style, color, useHistory, enabled) => {
+      currentStyle = style;
+      currentColor = color;
+      rememberHistory = useHistory;
+      extensionEnabled = enabledOverride === null ? enabled : enabledOverride;
+      if (!extensionEnabled && visible) {
+        disableBlockers(false);
+        return;
+      }
+
+      clearBlockers();
+      storedBlockers.forEach((state, index) => createBlocker({ ...state, visible }, index));
+      if (visible && !blockers.some((blocker) => blocker.visible)) setAllVisible(true, false);
+      saveState();
+    });
   }
 
   function makeButton(className, text, title) {
@@ -374,10 +401,15 @@
   }
 
   function onDocumentDoubleClick(event) {
+    if (!extensionEnabled) return;
     const hasVisible = blockers.some((blocker) => blocker.visible);
     if (hasVisible) return;
     event.preventDefault();
     event.stopPropagation();
+    if (!blockers.length) {
+      createSingleCenteredBlocker(true);
+      return;
+    }
     setAllVisible(true);
   }
 
@@ -484,16 +516,33 @@
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message.type === 'toggle') {
+      extensionEnabled = message.enabled === true || message.visible === true;
       rememberHistory = message.rememberHistory === true;
-      if (message.visible && !rememberHistory) {
+      chrome.storage.local.set({ [ENABLED_KEY]: extensionEnabled });
+      if (!extensionEnabled) {
+        disableBlockers();
+        return;
+      }
+      if (!rememberHistory) {
         createSingleCenteredBlocker(true);
         return;
       }
-      setAllVisible(message.visible);
+      restoreStoredBlockers(true, true);
+      return;
+    }
+    if (message.type === 'sync') {
+      extensionEnabled = message.enabled === true;
+      rememberHistory = message.rememberHistory === true;
+      if (!extensionEnabled) {
+        disableBlockers(false);
+        return;
+      }
+      if (!blockers.length) restoreStoredBlockers(true, true);
     }
     if (message.type === 'history') {
       rememberHistory = message.rememberHistory === true;
       chrome.storage.local.set({ [HISTORY_KEY]: rememberHistory });
+      if (!extensionEnabled) return;
       if (!rememberHistory) createSingleCenteredBlocker(blockers.some((blocker) => blocker.visible));
       else saveState();
     }
@@ -526,6 +575,27 @@
     }
   });
 
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== 'local') return;
+
+    if (changes[ENABLED_KEY]) {
+      extensionEnabled = changes[ENABLED_KEY].newValue === true;
+      if (!extensionEnabled) {
+        disableBlockers();
+        return;
+      }
+      if (rememberHistory) restoreStoredBlockers(true, true);
+      else createSingleCenteredBlocker(true);
+    }
+
+    if (changes[HISTORY_KEY]) {
+      rememberHistory = changes[HISTORY_KEY].newValue === true;
+      if (!extensionEnabled) return;
+      if (!rememberHistory) createSingleCenteredBlocker(blockers.some((blocker) => blocker.visible));
+      else saveState();
+    }
+  });
+
   document.addEventListener('dblclick', onDocumentDoubleClick, true);
   document.addEventListener('click', onDocumentClick, true);
   document.addEventListener('mousemove', onMouseMove);
@@ -533,10 +603,15 @@
   document.addEventListener('touchmove', onTouchMove, { passive: false });
   document.addEventListener('touchend', finishPointerAction);
 
-  readState((storedBlockers, style, color, useHistory) => {
+  readState((storedBlockers, style, color, useHistory, enabled) => {
     currentStyle = style;
     currentColor = color;
     rememberHistory = useHistory;
+    extensionEnabled = enabled;
+    if (!extensionEnabled) {
+      clearBlockers();
+      return;
+    }
     storedBlockers.forEach((state, index) => createBlocker(state, index));
     if (!blockers.some((blocker) => blocker.visible)) setAllVisible(true, false);
     saveState();
