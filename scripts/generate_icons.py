@@ -5,84 +5,86 @@ SIZES = (16, 48, 128)
 SCALE = 8
 
 
-def rounded_mask(size, radius):
-    mask = Image.new("L", size, 0)
-    draw = ImageDraw.Draw(mask)
-    draw.rounded_rectangle((0, 0, size[0] - 1, size[1] - 1), radius=radius, fill=255)
-    return mask
+def rounded_rect(draw, box, radius, fill, outline=None, width=1):
+    draw.rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=width)
 
 
-def draw_crosshatch(layer, box, color_a, color_b, spacing, width):
+def draw_crosshatch(draw, box, color_a, color_b, spacing, width):
     x0, y0, x1, y1 = box
-    draw = ImageDraw.Draw(layer)
     span = (x1 - x0) + (y1 - y0)
     for offset in range(-span, span * 2, spacing):
-      draw.line((x0 + offset, y1, x0 + offset + span, y1 - span), fill=color_a, width=width)
-      draw.line((x0 + offset, y0, x0 + offset + span, y0 + span), fill=color_b, width=width)
+        draw.line((x0 + offset, y1, x0 + offset + span, y1 - span), fill=color_a, width=width)
+        draw.line((x0 + offset, y0, x0 + offset + span, y0 + span), fill=color_b, width=width)
 
 
 def make_icon(size):
-    canvas_size = size * SCALE
-    img = Image.new("RGBA", (canvas_size, canvas_size), (0, 0, 0, 0))
+    c = size * SCALE
+    img = Image.new("RGBA", (c, c), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    pad = int(canvas_size * 0.09)
-    radius = int(canvas_size * 0.22)
-    base_box = (pad, pad, canvas_size - pad, canvas_size - pad)
+    pad = int(c * 0.09)
+    outer = (pad, pad, c - pad, c - pad)
+    radius = int(c * 0.18)
 
     shadow = Image.new("RGBA", img.size, (0, 0, 0, 0))
     shadow_draw = ImageDraw.Draw(shadow)
-    shadow_draw.rounded_rectangle(
-        (base_box[0], base_box[1] + int(canvas_size * 0.025), base_box[2], base_box[3] + int(canvas_size * 0.025)),
-        radius=radius,
-        fill=(0, 0, 0, 78),
+    rounded_rect(
+        shadow_draw,
+        (outer[0], outer[1] + int(c * 0.025), outer[2], outer[3] + int(c * 0.025)),
+        radius,
+        (0, 0, 0, 70),
     )
-    img.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(int(canvas_size * 0.025))))
+    img.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(max(1, int(c * 0.025)))))
 
-    draw.rounded_rectangle(base_box, radius=radius, fill=(17, 24, 39, 255))
-    draw.rounded_rectangle(base_box, radius=radius, outline=(255, 255, 255, 34), width=max(1, int(canvas_size * 0.015)))
+    rounded_rect(draw, outer, radius, (12, 17, 29, 255))
+    rounded_rect(draw, outer, radius, None, (255, 255, 255, 38), max(1, int(c * 0.012)))
 
-    bar_x0 = int(canvas_size * 0.18)
-    bar_y0 = int(canvas_size * 0.42)
-    bar_x1 = int(canvas_size * 0.82)
-    bar_y1 = int(canvas_size * 0.62)
-    bar_radius = int(canvas_size * 0.055)
-    bar_box = (bar_x0, bar_y0, bar_x1, bar_y1)
+    glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    glow_draw = ImageDraw.Draw(glow)
+    glow_draw.ellipse((int(c * 0.08), int(c * 0.08), int(c * 0.78), int(c * 0.72)), fill=(29, 138, 114, 48))
+    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(max(1, int(c * 0.06)))))
 
-    bar = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    bar_draw = ImageDraw.Draw(bar)
-    bar_draw.rounded_rectangle(bar_box, radius=bar_radius, fill=(236, 242, 248, 222))
+    # Subtitle text lines, partially hidden by the blocker.
+    line_h = max(1, int(c * 0.045))
+    text_left = int(c * 0.25)
+    text_right = int(c * 0.75)
+    text_y1 = int(c * 0.43)
+    text_y2 = int(c * 0.54)
+    rounded_rect(draw, (text_left, text_y1, text_right, text_y1 + line_h), int(line_h / 2), (245, 248, 250, 210))
+    rounded_rect(draw, (int(c * 0.31), text_y2, int(c * 0.69), text_y2 + line_h), int(line_h / 2), (245, 248, 250, 170))
+
+    # Main blocker strip.
+    strip_box = (int(c * 0.15), int(c * 0.52), int(c * 0.85), int(c * 0.72))
+    strip_radius = int(c * 0.06)
+    strip = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    strip_draw = ImageDraw.Draw(strip)
+    rounded_rect(strip_draw, strip_box, strip_radius, (233, 239, 244, 226))
     draw_crosshatch(
-        bar,
-        bar_box,
-        (15, 23, 42, 130),
-        (15, 23, 42, 82),
-        max(8, int(canvas_size * 0.075)),
-        max(1, int(canvas_size * 0.012)),
+        strip_draw,
+        strip_box,
+        (10, 16, 28, 140),
+        (10, 16, 28, 88),
+        max(7, int(c * 0.07)),
+        max(1, int(c * 0.013)),
     )
-    mask = rounded_mask((bar_x1 - bar_x0 + 1, bar_y1 - bar_y0 + 1), bar_radius)
-    clipped = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    clipped.paste(bar.crop((bar_x0, bar_y0, bar_x1 + 1, bar_y1 + 1)), (bar_x0, bar_y0), mask)
-    img.alpha_composite(clipped)
-    draw.rounded_rectangle(bar_box, radius=bar_radius, outline=(255, 255, 255, 190), width=max(1, int(canvas_size * 0.018)))
 
-    plus_center = (int(canvas_size * 0.73), int(canvas_size * 0.28))
-    plus_radius = int(canvas_size * 0.105)
-    draw.ellipse(
-        (
-            plus_center[0] - plus_radius,
-            plus_center[1] - plus_radius,
-            plus_center[0] + plus_radius,
-            plus_center[1] + plus_radius,
-        ),
-        fill=(29, 138, 114, 255),
-        outline=(255, 255, 255, 210),
-        width=max(1, int(canvas_size * 0.018)),
-    )
-    plus_len = int(canvas_size * 0.052)
-    plus_width = max(1, int(canvas_size * 0.018))
-    draw.line((plus_center[0] - plus_len, plus_center[1], plus_center[0] + plus_len, plus_center[1]), fill=(255, 255, 255, 255), width=plus_width)
-    draw.line((plus_center[0], plus_center[1] - plus_len, plus_center[0], plus_center[1] + plus_len), fill=(255, 255, 255, 255), width=plus_width)
+    mask = Image.new("L", img.size, 0)
+    mask_draw = ImageDraw.Draw(mask)
+    rounded_rect(mask_draw, strip_box, strip_radius, 255)
+    clipped_strip = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    clipped_strip.paste(strip, (0, 0), mask)
+    img.alpha_composite(clipped_strip)
+    rounded_rect(draw, strip_box, strip_radius, None, (255, 255, 255, 205), max(1, int(c * 0.014)))
+
+    # Small drag handle cue, not a plus button.
+    handle_x = int(c * 0.73)
+    handle_y = int(c * 0.62)
+    dot_r = max(1, int(c * 0.012))
+    for row in range(2):
+        for col in range(3):
+            cx = handle_x + col * int(c * 0.04)
+            cy = handle_y + row * int(c * 0.04)
+            draw.ellipse((cx - dot_r, cy - dot_r, cx + dot_r, cy + dot_r), fill=(29, 138, 114, 190))
 
     return img.resize((size, size), Image.Resampling.LANCZOS)
 
