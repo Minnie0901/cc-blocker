@@ -1,32 +1,22 @@
 (() => {
+  if (window.__ccBlockerLoaded) return;
+  window.__ccBlockerLoaded = true;
+  document.querySelectorAll('#cc-blocker-overlay, .cc-blocker-overlay').forEach((node) => node.remove());
+
   const STORAGE_KEY = 'ccBlockerState';
   const STYLE_KEY = 'ccBlockerStyle';
   const COLOR_KEY = 'ccBlockerColor';
 
-  const DEFAULT_STATE = { visible: true, x: null, y: null, width: 560, height: 52 };
+  const DEFAULT_BLOCKER = { visible: true, x: null, y: null, width: 560, height: 52 };
   const DEFAULT_STYLE = 'maze';
   const DEFAULT_COLOR = 'neutral';
+  const MOVE_THRESHOLD = 3;
 
-  let overlay = null;
-  let toolbar = null;
-  let closeButton = null;
-  let resizeHandle = null;
-  let hint = null;
-  let toolsVisible = false;
-  let isVisible = true;
-  let isDragging = false;
-  let isResizing = false;
-  let dragOffsetX = 0;
-  let dragOffsetY = 0;
-  let pointerStartX = 0;
-  let pointerStartY = 0;
-  let pointerMoved = false;
-  let resizeStartX = 0;
-  let resizeStartY = 0;
-  let resizeStartW = 0;
-  let resizeStartH = 0;
-  let ignoreNextClick = false;
-
+  let blockers = [];
+  let activeBlocker = null;
+  let toolsBlocker = null;
+  let pointerBlocker = null;
+  let nextId = 1;
   let currentStyle = DEFAULT_STYLE;
   let currentColor = DEFAULT_COLOR;
 
@@ -65,77 +55,61 @@
     { value: 'white', label: 'White' },
   ];
 
-  function clamp(val, min, max) {
-    return Math.max(min, Math.min(max, val));
+  function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
   }
 
-  function getDefaultPosition(w, h) {
+  function getDefaultPosition(width, height, index = 0) {
     return {
-      x: Math.round((window.innerWidth - w) / 2),
-      y: Math.round(window.innerHeight - h - 60),
+      x: Math.round((window.innerWidth - width) / 2) + index * 28,
+      y: Math.round(window.innerHeight - height - 60) - index * 28,
     };
   }
 
-  function getState(cb) {
+  function normalizeBlocker(raw, index) {
+    const state = { ...DEFAULT_BLOCKER, ...(raw || {}) };
+    if (state.x === null || state.y === null) {
+      const pos = getDefaultPosition(state.width, state.height, index);
+      state.x = pos.x;
+      state.y = pos.y;
+    }
+    return state;
+  }
+
+  function normalizeStoredState(state) {
+    if (state && Array.isArray(state.blockers) && state.blockers.length) {
+      return state.blockers.map(normalizeBlocker);
+    }
+    return [normalizeBlocker(state, 0)];
+  }
+
+  function readState(callback) {
     chrome.storage.local.get([STORAGE_KEY, STYLE_KEY, COLOR_KEY], (result) => {
-      cb(
-        { ...DEFAULT_STATE, ...(result[STORAGE_KEY] || {}) },
+      callback(
+        normalizeStoredState(result[STORAGE_KEY] || DEFAULT_BLOCKER),
         result[STYLE_KEY] || DEFAULT_STYLE,
         result[COLOR_KEY] || DEFAULT_COLOR,
       );
     });
   }
 
-  function currentState() {
-    if (!overlay) return { ...DEFAULT_STATE, visible: isVisible };
+  function blockerState(blocker) {
     return {
-      visible: isVisible,
-      x: parseInt(overlay.style.left, 10),
-      y: parseInt(overlay.style.top, 10),
-      width: overlay.offsetWidth,
-      height: overlay.offsetHeight,
+      visible: blocker.visible,
+      x: parseInt(blocker.el.style.left, 10),
+      y: parseInt(blocker.el.style.top, 10),
+      width: blocker.el.offsetWidth,
+      height: blocker.el.offsetHeight,
     };
   }
 
-  function saveState(state = currentState()) {
-    chrome.storage.local.set({ [STORAGE_KEY]: state });
-  }
-
-  function applyVisual(style, color) {
-    if (!overlay) return;
-    const { r, g, b } = TINTS[color] || TINTS.neutral;
-    overlay.style.background = PATTERNS[style] ? PATTERNS[style](r, g, b) : PATTERNS.maze(r, g, b);
-    overlay.style.backdropFilter = BACKDROP[style] || BACKDROP.maze;
-    overlay.style.webkitBackdropFilter = BACKDROP[style] || BACKDROP.maze;
-    overlay.style.borderColor = `rgba(${r},${g},${b},0.25)`;
-    overlay.style.setProperty('--cc-blocker-accent', `rgb(${r}, ${g}, ${b})`);
-  }
-
-  function setVisible(visible, persist = true) {
-    isVisible = visible;
-    toolsVisible = visible && toolsVisible;
-    if (!overlay) return;
-
-    overlay.classList.toggle('cc-blocker-hidden', !visible);
-    overlay.classList.toggle('cc-blocker-tools-open', visible && toolsVisible);
-    overlay.setAttribute('aria-hidden', visible ? 'false' : 'true');
-
-    if (persist) saveState();
-  }
-
-  function showTools(show) {
-    if (!overlay || !isVisible) return;
-    toolsVisible = show;
-    overlay.classList.toggle('cc-blocker-tools-open', show);
-  }
-
-  function updateActiveControls() {
-    if (!toolbar) return;
-    toolbar.querySelectorAll('[data-style]').forEach((button) => {
-      button.classList.toggle('is-active', button.dataset.style === currentStyle);
-    });
-    toolbar.querySelectorAll('[data-color]').forEach((button) => {
-      button.classList.toggle('is-active', button.dataset.color === currentColor);
+  function saveState() {
+    const savedBlockers = blockers.map(blockerState);
+    chrome.storage.local.set({
+      [STORAGE_KEY]: {
+        ...savedBlockers[0],
+        blockers: savedBlockers,
+      },
     });
   }
 
@@ -149,19 +123,67 @@
     return button;
   }
 
+  function applyVisual(blocker) {
+    const { r, g, b } = TINTS[currentColor] || TINTS.neutral;
+    blocker.el.style.background = PATTERNS[currentStyle] ? PATTERNS[currentStyle](r, g, b) : PATTERNS.maze(r, g, b);
+    blocker.el.style.backdropFilter = BACKDROP[currentStyle] || BACKDROP.maze;
+    blocker.el.style.webkitBackdropFilter = BACKDROP[currentStyle] || BACKDROP.maze;
+    blocker.el.style.borderColor = `rgba(${r},${g},${b},0.25)`;
+    blocker.el.style.setProperty('--cc-blocker-accent', `rgb(${r}, ${g}, ${b})`);
+  }
+
+  function applyVisualToAll() {
+    blockers.forEach(applyVisual);
+  }
+
+  function updateActiveControls() {
+    blockers.forEach((blocker) => {
+      blocker.toolbar.querySelectorAll('[data-style]').forEach((button) => {
+        button.classList.toggle('is-active', button.dataset.style === currentStyle);
+      });
+      blocker.toolbar.querySelectorAll('[data-color]').forEach((button) => {
+        button.classList.toggle('is-active', button.dataset.color === currentColor);
+      });
+    });
+  }
+
+  function setBlockerVisible(blocker, visible, persist = true) {
+    blocker.visible = visible;
+    if (!visible && toolsBlocker === blocker) toolsBlocker = null;
+    blocker.el.classList.toggle('cc-blocker-hidden', !visible);
+    blocker.el.classList.toggle('cc-blocker-tools-open', visible && toolsBlocker === blocker);
+    blocker.el.setAttribute('aria-hidden', visible ? 'false' : 'true');
+    if (visible) activeBlocker = blocker;
+    if (persist) saveState();
+  }
+
+  function setAllVisible(visible, persist = true) {
+    blockers.forEach((blocker) => setBlockerVisible(blocker, visible, false));
+    if (visible) activeBlocker = blockers[blockers.length - 1] || null;
+    if (persist) saveState();
+  }
+
+  function showTools(blocker, show) {
+    if (toolsBlocker && toolsBlocker !== blocker) {
+      toolsBlocker.el.classList.remove('cc-blocker-tools-open');
+    }
+    toolsBlocker = show ? blocker : null;
+    blocker.el.classList.toggle('cc-blocker-tools-open', show && blocker.visible);
+  }
+
   function createToolbar() {
-    toolbar = document.createElement('div');
-    toolbar.id = 'cc-blocker-toolbar';
-    toolbar.addEventListener('mousedown', (e) => e.stopPropagation());
-    toolbar.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
-    toolbar.addEventListener('click', (e) => e.stopPropagation());
+    const toolbar = document.createElement('div');
+    toolbar.className = 'cc-blocker-toolbar';
+    toolbar.addEventListener('mousedown', (event) => event.stopPropagation());
+    toolbar.addEventListener('touchstart', (event) => event.stopPropagation(), { passive: true });
+    toolbar.addEventListener('click', (event) => event.stopPropagation());
 
     STYLE_OPTIONS.forEach((option) => {
       const button = makeButton(`cc-blocker-tool-btn cc-blocker-style-${option.value}`, '', option.title);
       button.dataset.style = option.value;
       button.addEventListener('click', () => {
         currentStyle = option.value;
-        applyVisual(currentStyle, currentColor);
+        applyVisualToAll();
         updateActiveControls();
         chrome.storage.local.set({ [STYLE_KEY]: currentStyle });
       });
@@ -179,18 +201,20 @@
       button.style.setProperty('--cc-color-swatch', `rgb(${r}, ${g}, ${b})`);
       button.addEventListener('click', () => {
         currentColor = option.value;
-        applyVisual(currentStyle, currentColor);
+        applyVisualToAll();
         updateActiveControls();
         chrome.storage.local.set({ [COLOR_KEY]: currentColor });
       });
       toolbar.appendChild(button);
     });
 
-    const reset = makeButton('cc-blocker-tool-btn', 'R', 'Reset position');
+    const reset = makeButton('cc-blocker-tool-btn cc-blocker-reset', 'R', 'Reset active blocker position');
     reset.addEventListener('click', () => {
-      const pos = getDefaultPosition(overlay.offsetWidth, overlay.offsetHeight);
-      overlay.style.left = `${pos.x}px`;
-      overlay.style.top = `${pos.y}px`;
+      const blocker = activeBlocker || blockers[0];
+      if (!blocker) return;
+      const pos = getDefaultPosition(blocker.el.offsetWidth, blocker.el.offsetHeight, blockers.indexOf(blocker));
+      blocker.el.style.left = `${clamp(pos.x, 0, Math.max(0, window.innerWidth - blocker.el.offsetWidth))}px`;
+      blocker.el.style.top = `${clamp(pos.y, 0, Math.max(0, window.innerHeight - blocker.el.offsetHeight))}px`;
       saveState();
     });
     toolbar.appendChild(reset);
@@ -198,210 +222,264 @@
     return toolbar;
   }
 
-  function createOverlay(state, style, color) {
-    if (overlay) overlay.remove();
+  function createBlocker(state, index = blockers.length) {
+    const blocker = {
+      id: nextId++,
+      visible: state.visible !== false,
+      isDragging: false,
+      isResizing: false,
+      pointerMoved: false,
+      ignoreNextClick: false,
+      pointerStartX: 0,
+      pointerStartY: 0,
+      dragOffsetX: 0,
+      dragOffsetY: 0,
+      resizeStartX: 0,
+      resizeStartY: 0,
+      resizeStartW: 0,
+      resizeStartH: 0,
+      el: document.createElement('div'),
+      toolbar: createToolbar(),
+    };
 
-    currentStyle = style;
-    currentColor = color;
-    isVisible = state.visible !== false;
+    blocker.el.className = 'cc-blocker-overlay';
+    blocker.el.dataset.ccBlockerId = String(blocker.id);
+    blocker.el.setAttribute('role', 'presentation');
 
-    overlay = document.createElement('div');
-    overlay.id = 'cc-blocker-overlay';
-    overlay.setAttribute('role', 'presentation');
-    overlay.setAttribute('aria-hidden', isVisible ? 'false' : 'true');
+    const addButton = makeButton('cc-blocker-add', '+', 'Add another blocker');
+    addButton.addEventListener('mousedown', (event) => event.stopPropagation());
+    addButton.addEventListener('touchstart', (event) => event.stopPropagation(), { passive: true });
+    addButton.addEventListener('click', (event) => {
+      event.stopPropagation();
+      addBlockerFrom(blocker);
+    });
 
-    hint = document.createElement('span');
-    hint.id = 'cc-blocker-hint';
+    const closeButton = makeButton('cc-blocker-close', 'x', 'Temporarily hide this blocker');
+    closeButton.addEventListener('mousedown', (event) => event.stopPropagation());
+    closeButton.addEventListener('touchstart', (event) => event.stopPropagation(), { passive: true });
+    closeButton.addEventListener('click', (event) => {
+      event.stopPropagation();
+      setBlockerVisible(blocker, false);
+    });
+
+    const hint = document.createElement('span');
+    hint.className = 'cc-blocker-hint';
     hint.textContent = 'Drag to move';
 
-    resizeHandle = document.createElement('div');
-    resizeHandle.id = 'cc-blocker-resize';
+    const resizeHandle = document.createElement('div');
+    resizeHandle.className = 'cc-blocker-resize';
     resizeHandle.title = 'Resize';
     resizeHandle.setAttribute('aria-label', 'Resize');
 
-    closeButton = makeButton('cc-blocker-close', 'x', 'Temporarily hide blocker');
-    closeButton.addEventListener('mousedown', (e) => e.stopPropagation());
-    closeButton.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
-    closeButton.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setVisible(false);
-    });
+    blocker.el.appendChild(blocker.toolbar);
+    blocker.el.appendChild(addButton);
+    blocker.el.appendChild(closeButton);
+    blocker.el.appendChild(hint);
+    blocker.el.appendChild(resizeHandle);
+    document.documentElement.appendChild(blocker.el);
 
-    overlay.appendChild(createToolbar());
-    overlay.appendChild(closeButton);
-    overlay.appendChild(hint);
-    overlay.appendChild(resizeHandle);
-    document.documentElement.appendChild(overlay);
+    const normalized = normalizeBlocker(state, index);
+    blocker.el.style.left = `${clamp(normalized.x, 0, Math.max(0, window.innerWidth - normalized.width))}px`;
+    blocker.el.style.top = `${clamp(normalized.y, 0, Math.max(0, window.innerHeight - normalized.height))}px`;
+    blocker.el.style.width = `${normalized.width}px`;
+    blocker.el.style.height = `${normalized.height}px`;
 
-    const pos = state.x !== null ? { x: state.x, y: state.y } : getDefaultPosition(state.width, state.height);
-    overlay.style.left = `${clamp(pos.x, 0, Math.max(0, window.innerWidth - state.width))}px`;
-    overlay.style.top = `${clamp(pos.y, 0, Math.max(0, window.innerHeight - state.height))}px`;
-    overlay.style.width = `${state.width}px`;
-    overlay.style.height = `${state.height}px`;
-    applyVisual(style, color);
+    blocker.el.addEventListener('click', (event) => onBlockerClick(event, blocker));
+    blocker.el.addEventListener('mousedown', (event) => onDragStart(event, blocker));
+    blocker.el.addEventListener('touchstart', (event) => onTouchDragStart(event, blocker), { passive: false });
+    resizeHandle.addEventListener('mousedown', (event) => onResizeStart(event, blocker));
+    resizeHandle.addEventListener('touchstart', (event) => onTouchResizeStart(event, blocker), { passive: false });
+
+    blockers.push(blocker);
+    activeBlocker = blocker;
+    applyVisual(blocker);
+    setBlockerVisible(blocker, blocker.visible, false);
     updateActiveControls();
-    setVisible(isVisible, false);
-
-    overlay.addEventListener('click', onOverlayClick);
-    overlay.addEventListener('mousedown', onDragStart);
-    overlay.addEventListener('touchstart', onTouchDragStart, { passive: false });
-    resizeHandle.addEventListener('mousedown', onResizeStart);
-    resizeHandle.addEventListener('touchstart', onTouchResizeStart, { passive: false });
-
-    document.addEventListener('dblclick', onDocumentDoubleClick, true);
-    document.addEventListener('click', onDocumentClick, true);
-    document.addEventListener('mousemove', onMouseMove);
-    document.addEventListener('mouseup', onMouseUp);
-    document.addEventListener('touchmove', onTouchMove, { passive: false });
-    document.addEventListener('touchend', onTouchEnd);
+    return blocker;
   }
 
-  function onOverlayClick(e) {
-    e.stopPropagation();
-    if (ignoreNextClick) {
-      ignoreNextClick = false;
+  function addBlockerFrom(source) {
+    const sourceState = blockerState(source);
+    const state = {
+      ...sourceState,
+      visible: true,
+      x: clamp(sourceState.x + 28, 0, Math.max(0, window.innerWidth - sourceState.width)),
+      y: clamp(sourceState.y - 28, 0, Math.max(0, window.innerHeight - sourceState.height)),
+    };
+    const blocker = createBlocker(state);
+    showTools(blocker, true);
+    saveState();
+  }
+
+  function onBlockerClick(event, blocker) {
+    event.stopPropagation();
+    activeBlocker = blocker;
+    if (blocker.ignoreNextClick) {
+      blocker.ignoreNextClick = false;
       return;
     }
-    showTools(!toolsVisible);
+    showTools(blocker, toolsBlocker !== blocker);
   }
 
-  function onDocumentClick(e) {
-    if (!toolsVisible || !overlay || overlay.contains(e.target)) return;
-    showTools(false);
+  function onDocumentClick(event) {
+    if (!toolsBlocker || toolsBlocker.el.contains(event.target)) return;
+    showTools(toolsBlocker, false);
   }
 
-  function onDocumentDoubleClick(e) {
-    if (isVisible || !overlay) return;
-    e.preventDefault();
-    e.stopPropagation();
-    setVisible(true);
+  function onDocumentDoubleClick(event) {
+    const hasVisible = blockers.some((blocker) => blocker.visible);
+    if (hasVisible) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setAllVisible(true);
   }
 
-  function onDragStart(e) {
-    if (!isVisible || e.target.closest('#cc-blocker-toolbar') || e.target.closest('#cc-blocker-resize') || e.target.closest('.cc-blocker-close')) return;
-    isDragging = true;
-    pointerMoved = false;
-    pointerStartX = e.clientX;
-    pointerStartY = e.clientY;
-    dragOffsetX = e.clientX - parseInt(overlay.style.left, 10);
-    dragOffsetY = e.clientY - parseInt(overlay.style.top, 10);
-    e.preventDefault();
+  function onDragStart(event, blocker) {
+    if (!blocker.visible || event.target.closest('.cc-blocker-toolbar, .cc-blocker-resize, .cc-blocker-add, .cc-blocker-close')) return;
+    blocker.isDragging = true;
+    blocker.pointerMoved = false;
+    blocker.pointerStartX = event.clientX;
+    blocker.pointerStartY = event.clientY;
+    blocker.dragOffsetX = event.clientX - parseInt(blocker.el.style.left, 10);
+    blocker.dragOffsetY = event.clientY - parseInt(blocker.el.style.top, 10);
+    activeBlocker = blocker;
+    pointerBlocker = blocker;
+    event.preventDefault();
   }
 
-  function onTouchDragStart(e) {
-    if (!isVisible || e.target.closest('#cc-blocker-toolbar') || e.target.closest('#cc-blocker-resize') || e.target.closest('.cc-blocker-close')) return;
-    isDragging = true;
-    pointerMoved = false;
-    pointerStartX = e.touches[0].clientX;
-    pointerStartY = e.touches[0].clientY;
-    dragOffsetX = e.touches[0].clientX - parseInt(overlay.style.left, 10);
-    dragOffsetY = e.touches[0].clientY - parseInt(overlay.style.top, 10);
-    e.preventDefault();
+  function onTouchDragStart(event, blocker) {
+    if (!blocker.visible || event.target.closest('.cc-blocker-toolbar, .cc-blocker-resize, .cc-blocker-add, .cc-blocker-close')) return;
+    const touch = event.touches[0];
+    blocker.isDragging = true;
+    blocker.pointerMoved = false;
+    blocker.pointerStartX = touch.clientX;
+    blocker.pointerStartY = touch.clientY;
+    blocker.dragOffsetX = touch.clientX - parseInt(blocker.el.style.left, 10);
+    blocker.dragOffsetY = touch.clientY - parseInt(blocker.el.style.top, 10);
+    activeBlocker = blocker;
+    pointerBlocker = blocker;
+    event.preventDefault();
   }
 
-  function onResizeStart(e) {
-    isResizing = true;
-    pointerMoved = true;
-    resizeStartX = e.clientX;
-    resizeStartY = e.clientY;
-    resizeStartW = overlay.offsetWidth;
-    resizeStartH = overlay.offsetHeight;
-    e.stopPropagation();
-    e.preventDefault();
+  function onResizeStart(event, blocker) {
+    blocker.isResizing = true;
+    blocker.pointerMoved = true;
+    blocker.resizeStartX = event.clientX;
+    blocker.resizeStartY = event.clientY;
+    blocker.resizeStartW = blocker.el.offsetWidth;
+    blocker.resizeStartH = blocker.el.offsetHeight;
+    activeBlocker = blocker;
+    pointerBlocker = blocker;
+    event.stopPropagation();
+    event.preventDefault();
   }
 
-  function onTouchResizeStart(e) {
-    isResizing = true;
-    pointerMoved = true;
-    resizeStartX = e.touches[0].clientX;
-    resizeStartY = e.touches[0].clientY;
-    resizeStartW = overlay.offsetWidth;
-    resizeStartH = overlay.offsetHeight;
-    e.stopPropagation();
-    e.preventDefault();
+  function onTouchResizeStart(event, blocker) {
+    const touch = event.touches[0];
+    blocker.isResizing = true;
+    blocker.pointerMoved = true;
+    blocker.resizeStartX = touch.clientX;
+    blocker.resizeStartY = touch.clientY;
+    blocker.resizeStartW = blocker.el.offsetWidth;
+    blocker.resizeStartH = blocker.el.offsetHeight;
+    activeBlocker = blocker;
+    pointerBlocker = blocker;
+    event.stopPropagation();
+    event.preventDefault();
   }
 
-  function onMouseMove(e) {
-    if (isDragging) {
-      if (Math.abs(e.clientX - pointerStartX) > 3 || Math.abs(e.clientY - pointerStartY) > 3) pointerMoved = true;
-      if (pointerMoved) moveOverlay(e.clientX, e.clientY);
+  function moveBlocker(blocker, clientX, clientY) {
+    blocker.el.style.left = `${clamp(clientX - blocker.dragOffsetX, 0, window.innerWidth - blocker.el.offsetWidth)}px`;
+    blocker.el.style.top = `${clamp(clientY - blocker.dragOffsetY, 0, window.innerHeight - blocker.el.offsetHeight)}px`;
+  }
+
+  function resizeBlocker(blocker, clientX, clientY) {
+    const left = parseInt(blocker.el.style.left, 10);
+    const top = parseInt(blocker.el.style.top, 10);
+    blocker.el.style.width = `${Math.round(clamp(blocker.resizeStartW + clientX - blocker.resizeStartX, 80, window.innerWidth - left))}px`;
+    blocker.el.style.height = `${Math.round(clamp(blocker.resizeStartH + clientY - blocker.resizeStartY, 24, window.innerHeight - top))}px`;
+  }
+
+  function onMouseMove(event) {
+    const blocker = pointerBlocker;
+    if (!blocker) return;
+    if (blocker.isDragging) {
+      if (Math.abs(event.clientX - blocker.pointerStartX) > MOVE_THRESHOLD || Math.abs(event.clientY - blocker.pointerStartY) > MOVE_THRESHOLD) blocker.pointerMoved = true;
+      if (blocker.pointerMoved) moveBlocker(blocker, event.clientX, event.clientY);
     }
-    if (isResizing) resizeOverlay(e.clientX, e.clientY);
+    if (blocker.isResizing) resizeBlocker(blocker, event.clientX, event.clientY);
   }
 
-  function onTouchMove(e) {
-    if (isDragging) {
-      const touch = e.touches[0];
-      if (Math.abs(touch.clientX - pointerStartX) > 3 || Math.abs(touch.clientY - pointerStartY) > 3) pointerMoved = true;
-      if (pointerMoved) moveOverlay(touch.clientX, touch.clientY);
+  function onTouchMove(event) {
+    const blocker = pointerBlocker;
+    if (!blocker) return;
+    const touch = event.touches[0];
+    if (blocker.isDragging) {
+      if (Math.abs(touch.clientX - blocker.pointerStartX) > MOVE_THRESHOLD || Math.abs(touch.clientY - blocker.pointerStartY) > MOVE_THRESHOLD) blocker.pointerMoved = true;
+      if (blocker.pointerMoved) moveBlocker(blocker, touch.clientX, touch.clientY);
     }
-    if (isResizing) resizeOverlay(e.touches[0].clientX, e.touches[0].clientY);
-    if (isDragging || isResizing) e.preventDefault();
-  }
-
-  function moveOverlay(cx, cy) {
-    const w = overlay.offsetWidth;
-    const h = overlay.offsetHeight;
-    overlay.style.left = `${clamp(cx - dragOffsetX, 0, window.innerWidth - w)}px`;
-    overlay.style.top = `${clamp(cy - dragOffsetY, 0, window.innerHeight - h)}px`;
-  }
-
-  function resizeOverlay(cx, cy) {
-    const left = parseInt(overlay.style.left, 10);
-    const top = parseInt(overlay.style.top, 10);
-    overlay.style.width = `${Math.round(clamp(resizeStartW + cx - resizeStartX, 80, window.innerWidth - left))}px`;
-    overlay.style.height = `${Math.round(clamp(resizeStartH + cy - resizeStartY, 24, window.innerHeight - top))}px`;
+    if (blocker.isResizing) resizeBlocker(blocker, touch.clientX, touch.clientY);
+    if (blocker.isDragging || blocker.isResizing) event.preventDefault();
   }
 
   function finishPointerAction() {
-    if (isDragging || isResizing) {
-      ignoreNextClick = pointerMoved;
-      if (pointerMoved) saveState();
+    const blocker = pointerBlocker;
+    if (!blocker) return;
+    if (blocker.isDragging || blocker.isResizing) {
+      blocker.ignoreNextClick = blocker.pointerMoved;
+      if (blocker.pointerMoved) saveState();
     }
-    isDragging = false;
-    isResizing = false;
-    pointerMoved = false;
+    blocker.isDragging = false;
+    blocker.isResizing = false;
+    blocker.pointerMoved = false;
+    pointerBlocker = null;
   }
 
-  function onMouseUp() {
-    finishPointerAction();
-  }
-
-  function onTouchEnd() {
-    finishPointerAction();
-  }
-
-  chrome.runtime.onMessage.addListener((msg) => {
-    if (!overlay) return;
-    if (msg.type === 'toggle') {
-      setVisible(msg.visible);
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message.type === 'toggle') {
+      setAllVisible(message.visible);
     }
-    if (msg.type === 'reset') {
-      const pos = getDefaultPosition(overlay.offsetWidth, overlay.offsetHeight);
-      overlay.style.left = `${pos.x}px`;
-      overlay.style.top = `${pos.y}px`;
+    if (message.type === 'reset') {
+      const blocker = activeBlocker || blockers[0];
+      if (!blocker) return;
+      const pos = getDefaultPosition(blocker.el.offsetWidth, blocker.el.offsetHeight, blockers.indexOf(blocker));
+      blocker.el.style.left = `${clamp(pos.x, 0, Math.max(0, window.innerWidth - blocker.el.offsetWidth))}px`;
+      blocker.el.style.top = `${clamp(pos.y, 0, Math.max(0, window.innerHeight - blocker.el.offsetHeight))}px`;
       saveState();
     }
-    if (msg.type === 'resize') {
-      overlay.style.width = `${msg.width}px`;
-      overlay.style.height = `${msg.height}px`;
+    if (message.type === 'resize') {
+      const blocker = activeBlocker || blockers[0];
+      if (!blocker) return;
+      blocker.el.style.width = `${message.width}px`;
+      blocker.el.style.height = `${message.height}px`;
       saveState();
     }
-    if (msg.type === 'style') {
-      currentStyle = msg.style;
-      applyVisual(currentStyle, currentColor);
+    if (message.type === 'style') {
+      currentStyle = message.style;
+      applyVisualToAll();
       updateActiveControls();
       chrome.storage.local.set({ [STYLE_KEY]: currentStyle });
     }
-    if (msg.type === 'color') {
-      currentColor = msg.color;
-      applyVisual(currentStyle, currentColor);
+    if (message.type === 'color') {
+      currentColor = message.color;
+      applyVisualToAll();
       updateActiveControls();
       chrome.storage.local.set({ [COLOR_KEY]: currentColor });
     }
   });
 
-  getState((state, style, color) => {
-    createOverlay(state, style, color);
+  document.addEventListener('dblclick', onDocumentDoubleClick, true);
+  document.addEventListener('click', onDocumentClick, true);
+  document.addEventListener('mousemove', onMouseMove);
+  document.addEventListener('mouseup', finishPointerAction);
+  document.addEventListener('touchmove', onTouchMove, { passive: false });
+  document.addEventListener('touchend', finishPointerAction);
+
+  readState((storedBlockers, style, color) => {
+    currentStyle = style;
+    currentColor = color;
+    storedBlockers.forEach((state, index) => createBlocker(state, index));
+    if (!blockers.some((blocker) => blocker.visible)) setAllVisible(true, false);
+    saveState();
   });
 })();
