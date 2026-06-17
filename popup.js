@@ -2,7 +2,6 @@ const STORAGE_KEY = 'ccBlockerState';
 const STYLE_KEY = 'ccBlockerStyle';
 const COLOR_KEY = 'ccBlockerColor';
 const HISTORY_KEY = 'ccBlockerRememberHistory';
-const ENABLED_KEY = 'ccBlockerEnabled';
 
 const visibleToggle = document.getElementById('visible-toggle');
 const historyToggle = document.getElementById('history-toggle');
@@ -20,18 +19,35 @@ let currentColor = 'neutral';
 let rememberHistory = false;
 let enabled = false;
 
-function sendToTab(msg) {
+function updatePowerUi(isEnabled) {
+  enabled = isEnabled;
+  visibleToggle.checked = enabled;
+  updateDot(enabled);
+}
+
+function sendToTab(msg, callback) {
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     const tab = tabs[0];
-    if (!tab || !tab.id) return;
+    if (!tab || !tab.id) {
+      if (callback) callback(null);
+      return;
+    }
 
-    chrome.tabs.sendMessage(tab.id, msg, () => {
-      if (!chrome.runtime.lastError) return;
+    chrome.tabs.sendMessage(tab.id, msg, (response) => {
+      if (!chrome.runtime.lastError) {
+        if (callback) callback(response || null);
+        return;
+      }
 
       chrome.scripting.insertCSS({ target: { tabId: tab.id }, files: ['overlay.css'] }, () => {
         chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] }, () => {
-          if (chrome.runtime.lastError) return;
-          chrome.tabs.sendMessage(tab.id, msg);
+          if (chrome.runtime.lastError) {
+            if (callback) callback(null);
+            return;
+          }
+          chrome.tabs.sendMessage(tab.id, msg, (retryResponse) => {
+            if (callback) callback(chrome.runtime.lastError ? null : retryResponse || null);
+          });
         });
       });
     });
@@ -42,39 +58,45 @@ function updateDot(visible) {
   statusDot.className = 'dot' + (visible ? '' : ' off');
 }
 
-chrome.storage.local.get([STORAGE_KEY, STYLE_KEY, COLOR_KEY, HISTORY_KEY, ENABLED_KEY], (result) => {
-  rememberHistory = result[HISTORY_KEY] === true;
-  enabled = result[ENABLED_KEY] === true;
-  const savedState = result[STORAGE_KEY] || {};
-  const state = rememberHistory
-    ? { ...savedState, visible: enabled }
-    : {
+function saveSizeDefault(width, height) {
+  chrome.storage.local.get([STORAGE_KEY], (result) => {
+    const savedState = result[STORAGE_KEY] || {};
+    chrome.storage.local.set({
+      [STORAGE_KEY]: {
         ...savedState,
-        visible: enabled,
-        x: null,
-        y: null,
-        blockers: [],
-      };
+        width,
+        height,
+      },
+    });
+  });
+}
+
+chrome.storage.local.get([STORAGE_KEY, STYLE_KEY, COLOR_KEY, HISTORY_KEY], (result) => {
+  rememberHistory = result[HISTORY_KEY] === true;
+  const savedState = result[STORAGE_KEY] || {};
   const style = result[STYLE_KEY] || 'maze';
   const color = result[COLOR_KEY] || 'neutral';
 
-  visibleToggle.checked = enabled;
   historyToggle.checked = rememberHistory;
-  updateDot(enabled);
-  chrome.storage.local.set({ [STORAGE_KEY]: state });
-  sendToTab({ type: 'sync', enabled, rememberHistory });
+  updatePowerUi(false);
+  sendToTab({ type: 'getStatus' }, (status) => {
+    updatePowerUi(status ? status.enabled === true : false);
+  });
 
-  if (state.width) { widthSlider.value = state.width; widthVal.textContent = state.width; }
-  if (state.height) { heightSlider.value = state.height; heightVal.textContent = state.height; }
+  if (savedState.width) { widthSlider.value = savedState.width; widthVal.textContent = savedState.width; }
+  if (savedState.height) { heightSlider.value = savedState.height; heightVal.textContent = savedState.height; }
   setStyle(style, false);
   setColor(color, false);
 });
 
 visibleToggle.addEventListener('change', () => {
-  enabled = visibleToggle.checked;
-  updateDot(enabled);
-  chrome.storage.local.set({ [ENABLED_KEY]: enabled });
-  sendToTab({ type: 'toggle', enabled, visible: enabled, rememberHistory });
+  updatePowerUi(visibleToggle.checked);
+  sendToTab({
+    type: enabled ? 'turnOn' : 'turnOff',
+    rememberHistory,
+    width: parseInt(widthSlider.value),
+    height: parseInt(heightSlider.value),
+  });
 });
 
 historyToggle.addEventListener('change', () => {
@@ -85,14 +107,18 @@ historyToggle.addEventListener('change', () => {
 
 widthSlider.addEventListener('input', () => {
   const w = parseInt(widthSlider.value);
+  const h = parseInt(heightSlider.value);
   widthVal.textContent = w;
-  sendToTab({ type: 'resize', width: w, height: parseInt(heightSlider.value) });
+  saveSizeDefault(w, h);
+  sendToTab({ type: 'resize', width: w, height: h });
 });
 
 heightSlider.addEventListener('input', () => {
+  const w = parseInt(widthSlider.value);
   const h = parseInt(heightSlider.value);
   heightVal.textContent = h;
-  sendToTab({ type: 'resize', width: parseInt(widthSlider.value), height: h });
+  saveSizeDefault(w, h);
+  sendToTab({ type: 'resize', width: w, height: h });
 });
 
 resetBtn.addEventListener('click', () => sendToTab({ type: 'reset' }));

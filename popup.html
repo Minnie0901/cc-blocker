@@ -41,7 +41,7 @@ body {
 .header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 14px;
   margin-bottom: 14px;
 }
@@ -290,11 +290,18 @@ input:checked + .slider::before {
         <p class="subtitle">Clean subtitle cover</p>
       </div>
     </div>
-    <label class="toggle" title="Enable blocker on pages">
+  </header>
+
+  <div class="option-row">
+    <div class="option-copy">
+      <div class="option-title">Turn on CC Blocker</div>
+      <div class="option-note">Only creates a blocker in this tab.</div>
+    </div>
+    <label class="toggle" title="Turn on CC Blocker for this tab">
       <input type="checkbox" id="visible-toggle">
       <span class="slider"></span>
     </label>
-  </header>
+  </div>
 
   <div class="option-row">
     <div class="option-copy">

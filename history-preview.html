@@ -87,16 +87,16 @@ body {
 <header class="topbar">
   <div class="brand">CC Blocker History Preview</div>
   <div class="panel">
-    <button id="enable-btn" type="button">Enable plugin</button>
+    <button id="enable-btn" type="button">Turn on CC Blocker</button>
     <label><input id="history-toggle" type="checkbox"> Remember layout</label>
   </div>
 </header>
 <main class="stage">
   <div>
     <div class="video">
-      <div class="caption">Add blockers, hide them, then click Enable plugin again.</div>
+      <div class="caption">Turn on CC Blocker only when you need it in this tab.</div>
     </div>
-    <p class="note">Default: one centered blocker. With Remember layout on: previous blockers return.</p>
+    <p class="note">Clicking the extension icon only opens controls. Use Turn on CC Blocker or double-click after hiding.</p>
   </div>
 </main>
 <script>
@@ -108,6 +108,7 @@ body {
   let blockers = [];
   let remembered = [];
   let active = null;
+  let tabEnabled = false;
 
   function centerState(width = 560, height = 52) {
     return {
@@ -206,6 +207,7 @@ body {
   });
 
   function enablePlugin() {
+    tabEnabled = true;
     if (historyToggle.checked && remembered.length) {
       clear();
       remembered.forEach((state) => createBlocker({ ...state, visible: true }));
@@ -217,15 +219,21 @@ body {
   }
 
   enableBtn.addEventListener('click', enablePlugin);
+  document.addEventListener('dblclick', (event) => {
+    if (!tabEnabled) return;
+    const hidden = blockers.filter((blocker) => blocker.el.classList.contains('cc-blocker-hidden'));
+    if (!hidden.length || hidden.length !== blockers.length) return;
+    event.preventDefault();
+    hidden.forEach((blocker) => blocker.el.classList.remove('cc-blocker-hidden'));
+    saveRemembered();
+  }, true);
   historyToggle.addEventListener('change', () => {
     if (historyToggle.checked) saveRemembered();
     else {
       remembered = [];
-      enablePlugin();
+      if (tabEnabled) enablePlugin();
     }
   });
-
-  enablePlugin();
 })();
 </script>
 </body>
