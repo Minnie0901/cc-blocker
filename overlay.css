@@ -16,6 +16,9 @@
     opacity 0.15s ease,
     transform 0.15s ease !important;
   --cc-blocker-accent: rgb(10, 10, 12);
+  --cc-control-bg: rgba(18, 18, 20, 0.9);
+  --cc-control-bg-hover: rgba(18, 18, 20, 0.98);
+  --cc-control-border: rgba(255, 255, 255, 0.18);
 }
 
 .cc-blocker-overlay.cc-blocker-hidden,
@@ -35,9 +38,9 @@
   gap: 4px !important;
   min-height: 30px !important;
   padding: 3px !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid var(--cc-control-border) !important;
   border-radius: 6px !important;
-  background: rgba(18, 18, 20, 0.92) !important;
+  background: var(--cc-control-bg) !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22) !important;
   opacity: 0 !important;
   transform: translateY(4px) !important;
@@ -66,9 +69,9 @@
   align-items: center !important;
   justify-content: center !important;
   padding: 0 !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border: 1px solid var(--cc-control-border) !important;
   border-radius: 5px !important;
-  background: rgba(255, 255, 255, 0.08) !important;
+  background: var(--cc-control-bg) !important;
   color: rgba(255, 255, 255, 0.84) !important;
   font: 600 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
   letter-spacing: 0 !important;
@@ -82,7 +85,7 @@
 .cc-blocker-tool-btn.is-active,
 .cc-blocker-color-btn.is-active {
   border-color: rgba(255, 255, 255, 0.35) !important;
-  background: rgba(255, 255, 255, 0.16) !important;
+  background: var(--cc-control-bg-hover) !important;
 }
 
 .cc-blocker-tool-btn.is-active,
@@ -145,7 +148,7 @@
   top: -11px !important;
   right: 17px !important;
   border-radius: 50% !important;
-  background: rgba(18, 18, 20, 0.9) !important;
+  background: var(--cc-control-bg) !important;
   opacity: 0.72 !important;
 }
 
@@ -158,7 +161,7 @@
   top: -11px !important;
   right: -11px !important;
   border-radius: 50% !important;
-  background: rgba(18, 18, 20, 0.9) !important;
+  background: var(--cc-control-bg) !important;
   opacity: 0.72 !important;
 }
 
