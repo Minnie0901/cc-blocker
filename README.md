@@ -1,6 +1,6 @@
 # CC Blocker — Browser Extension
 
-A draggable, resizable overlay that covers subtitles on any video site so you can practice listening comprehension.
+A draggable, resizable overlay that covers subtitles on the current tab so you can practice listening comprehension.
 
 Original author: Minnie Zheng
 
@@ -11,7 +11,7 @@ Original author: Minnie Zheng
 ```
 cc-blocker-project/
 ├── manifest.json      # Extension config & permissions
-├── content.js         # Injected into every page — creates & controls the overlay
+├── content.js         # Injected only after user action — creates & controls the overlay
 ├── overlay.css        # Minimal base CSS (visual styles applied inline by content.js)
 ├── popup.html         # Toolbar popup UI
 ├── popup.js           # Popup logic — sends messages to content.js
@@ -23,7 +23,11 @@ cc-blocker-project/
 ├── icon-preview.png   # Local icon preview sheet
 ├── scripts/
 │   └── generate_icons.py # Regenerates the extension icon set
-└── README.md          # This file
+├── README.md          # This file
+├── PRIVACY.md         # Privacy policy for users and store review
+├── LICENSE.md         # Usage and redistribution terms
+├── OWNERSHIP.md       # Non-runtime source ownership notice
+└── CHROME_STORE_SUBMISSION.md # Store listing and review notes
 ```
 
 ---
@@ -42,20 +46,21 @@ After any code edit, go to `chrome://extensions` and click the **↺ refresh** b
 
 1. Open a normal website, such as YouTube, Netflix, Coursera, or another video page.
 2. Click the CC Blocker extension icon.
-3. The blocker appears near the bottom of the page.
-4. Drag the blocker to cover subtitles.
-5. Click the blocker once to show the toolbar.
-6. Use the toolbar to change style, color, or reset position.
-7. Click the top-right `x` on the blocker to temporarily hide it.
-8. Double-click anywhere on the page to bring it back.
+3. Turn on **CC Blocker** in the popup.
+4. The blocker appears in the current tab only.
+5. Drag the blocker to cover subtitles.
+6. Click the blocker once to show the toolbar.
+7. Use the toolbar to change style, color, or reset position.
+8. Click the top-right `x` on the blocker to temporarily hide it.
+9. Double-click anywhere on the same page to bring it back.
 
-By default, clicking the extension icon starts fresh with one centered blocker. Turn on **Remember layout** in the popup only when you want CC Blocker to restore the same blockers, positions, and sizes from your last session.
+Clicking the extension icon only opens the popup. It does not inject the blocker into the page by itself. Turn on **Remember layout** in the popup only when you want CC Blocker to restore the same blockers, positions, and sizes from your last session.
 
 Notes:
 
 - Chrome blocks extensions on internal pages such as `chrome://extensions`, Chrome Web Store, and some browser system pages.
 - For local `file://` pages, open the extension card in `chrome://extensions` and enable **Allow access to file URLs**.
-- If the blocker does not appear on an already-open tab, click the extension icon once. The popup will try to inject the blocker into the current tab automatically.
+- CC Blocker uses on-demand injection: it only injects the blocker script after the user turns it on for the current tab.
 
 ---
 
@@ -71,9 +76,18 @@ Content script (content.js)   ←→   chrome.storage.local
 Overlay div injected into page
 ```
 
-- **popup.js** sends messages: `toggle`, `reset`, `resize`, `style`, `color`
+- **popup.js** injects `content.js` only after `Turn on CC Blocker`, then sends messages such as `turnOn`, `turnOff`, `reset`, `resize`, `style`, and `color`
 - **content.js** listens for those messages and updates the overlay live
-- State (position, size, visibility, style, color) is saved to `chrome.storage.local` and restored on every page load
+- Local preferences such as size, style, color, and layout memory are saved to `chrome.storage.local`
+
+---
+
+## Privacy and trust
+
+- No user data is collected, sold, shared, or transmitted.
+- Preferences are stored locally with `chrome.storage.local`.
+- The extension does not run on every page automatically.
+- The blocker script is injected only after the user turns on CC Blocker for the current tab.
 
 ---
 
@@ -167,4 +181,5 @@ const DEFAULT_STATE = { visible: true, x: 100, y: 800, width: 560, height: 52 };
 
 | Version | Changes |
 |---|---|
+| 1.0.1 | Market-ready permissions: on-demand current-tab injection, top-level icons, privacy notes |
 | 1.0 | Initial release — 4 styles, 4 colors, drag & resize, persistent state |

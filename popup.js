@@ -26,7 +26,9 @@ function updatePowerUi(isEnabled) {
   updateDot(enabled);
 }
 
-function sendToTab(msg, callback) {
+function sendToTab(msg, callback, options = {}) {
+  const injectIfMissing = options.injectIfMissing === true;
+
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     const tab = tabs[0];
     if (!tab || !tab.id) {
@@ -37,6 +39,11 @@ function sendToTab(msg, callback) {
     chrome.tabs.sendMessage(tab.id, msg, (response) => {
       if (!chrome.runtime.lastError) {
         if (callback) callback(response || null);
+        return;
+      }
+
+      if (!injectIfMissing) {
+        if (callback) callback(null);
         return;
       }
 
@@ -82,7 +89,7 @@ chrome.storage.local.get([STORAGE_KEY, STYLE_KEY, COLOR_KEY, HISTORY_KEY], (resu
   updatePowerUi(false);
   sendToTab({ type: 'getStatus' }, (status) => {
     updatePowerUi(status ? status.enabled === true : false);
-  });
+  }, { injectIfMissing: false });
 
   if (savedState.width) { widthSlider.value = savedState.width; widthVal.textContent = savedState.width; }
   if (savedState.height) { heightSlider.value = savedState.height; heightVal.textContent = savedState.height; }
@@ -97,13 +104,13 @@ visibleToggle.addEventListener('change', () => {
     rememberHistory,
     width: parseInt(widthSlider.value),
     height: parseInt(heightSlider.value),
-  });
+  }, null, { injectIfMissing: enabled });
 });
 
 historyToggle.addEventListener('change', () => {
   rememberHistory = historyToggle.checked;
   chrome.storage.local.set({ [HISTORY_KEY]: rememberHistory });
-  sendToTab({ type: 'history', rememberHistory });
+  if (enabled) sendToTab({ type: 'history', rememberHistory }, null, { injectIfMissing: false });
 });
 
 widthSlider.addEventListener('input', () => {
@@ -111,7 +118,7 @@ widthSlider.addEventListener('input', () => {
   const h = parseInt(heightSlider.value);
   widthVal.textContent = w;
   saveSizeDefault(w, h);
-  sendToTab({ type: 'resize', width: w, height: h });
+  if (enabled) sendToTab({ type: 'resize', width: w, height: h }, null, { injectIfMissing: false });
 });
 
 heightSlider.addEventListener('input', () => {
@@ -119,16 +126,18 @@ heightSlider.addEventListener('input', () => {
   const h = parseInt(heightSlider.value);
   heightVal.textContent = h;
   saveSizeDefault(w, h);
-  sendToTab({ type: 'resize', width: w, height: h });
+  if (enabled) sendToTab({ type: 'resize', width: w, height: h }, null, { injectIfMissing: false });
 });
 
-resetBtn.addEventListener('click', () => sendToTab({ type: 'reset' }));
+resetBtn.addEventListener('click', () => {
+  if (enabled) sendToTab({ type: 'reset' }, null, { injectIfMissing: false });
+});
 
 function setStyle(style, send = true) {
   currentStyle = style;
   styleBtns.forEach(b => b.classList.toggle('active', b.dataset.style === style));
   if (send) {
-    sendToTab({ type: 'style', style });
+    if (enabled) sendToTab({ type: 'style', style }, null, { injectIfMissing: false });
     chrome.storage.local.set({ [STYLE_KEY]: style });
   }
 }
@@ -137,7 +146,7 @@ function setColor(color, send = true) {
   currentColor = color;
   colorCards.forEach(c => c.classList.toggle('active', c.dataset.color === color));
   if (send) {
-    sendToTab({ type: 'color', color });
+    if (enabled) sendToTab({ type: 'color', color }, null, { injectIfMissing: false });
     chrome.storage.local.set({ [COLOR_KEY]: color });
   }
 }
