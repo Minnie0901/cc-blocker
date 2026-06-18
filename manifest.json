@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "CC Blocker – Listening Practice",
+  "name": "CC Blocker",
   "version": "1.0",
-  "description": "Overlay a mazé-style blocker over subtitles to practice listening comprehension.",
+  "description": "Hide subtitles to practice listening.",
   "permissions": ["activeTab", "scripting", "storage"],
   "action": {
     "default_popup": "popup.html",
