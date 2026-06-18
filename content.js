@@ -1,3 +1,4 @@
+// Original author watermark: Minnie Zheng
 (() => {
   const SCRIPT_VERSION = 'tab-scoped-v1';
   if (window.__ccBlockerVersion === SCRIPT_VERSION) return;

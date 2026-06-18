@@ -1,3 +1,4 @@
+// Original author watermark: Minnie Zheng
 const STORAGE_KEY = 'ccBlockerState';
 const STYLE_KEY = 'ccBlockerStyle';
 const COLOR_KEY = 'ccBlockerColor';

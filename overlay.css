@@ -1,4 +1,5 @@
 /* CC Blocker content styles. Keep selectors namespaced to avoid page conflicts. */
+/* Original author watermark: Minnie Zheng */
 .cc-blocker-overlay,
 #cc-blocker-overlay {
   position: fixed !important;

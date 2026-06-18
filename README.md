@@ -2,6 +2,8 @@
 
 A draggable, resizable overlay that covers subtitles on any video site so you can practice listening comprehension.
 
+Original author: Minnie Zheng
+
 ---
 
 ## Project structure
