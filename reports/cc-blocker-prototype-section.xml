@@ -1,0 +1,128 @@
+<hr/>
+<h1>产品原型图</h1>
+<callout emoji="📌" background-color="light-blue" border-color="blue" text-color="blue">
+  <p>本原型聚焦新版核心逻辑：点击插件图标只打开控制面板；只有用户主动点击 Turn on CC Blocker 后，blocker 才在当前标签页出现；隐藏后仅支持在同一标签页双击唤回。</p>
+</callout>
+<whiteboard type="svg">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760">
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#101318" flood-opacity="0.16"/>
+    </filter>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#4b5563"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="760" rx="28" fill="#f7f4ee"/>
+  <text x="60" y="64" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="760" fill="#17201c">CC Blocker Product Prototype</text>
+  <text x="60" y="96" font-family="Inter, Arial, sans-serif" font-size="16" fill="#66736d">Tab-scoped activation and hidden blocker recovery</text>
+
+  <rect x="60" y="134" width="320" height="500" rx="18" fill="#ffffff" stroke="#dfd8cd" filter="url(#shadow)"/>
+  <text x="88" y="174" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="760" fill="#17201c">1. Popup control</text>
+  <text x="88" y="200" font-family="Inter, Arial, sans-serif" font-size="13" fill="#66736d">Clicking extension icon opens controls only</text>
+
+  <rect x="92" y="232" width="256" height="338" rx="14" fill="#fffdfa" stroke="#dfd8cd"/>
+  <circle cx="118" cy="264" r="6" fill="#a0a7a2"/>
+  <text x="134" y="270" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="760" fill="#17201c">CC Blocker</text>
+  <text x="134" y="292" font-family="Inter, Arial, sans-serif" font-size="12" fill="#66736d">Clean subtitle cover</text>
+
+  <rect x="112" y="326" width="216" height="58" rx="10" fill="#f7f4ee" stroke="#dfd8cd"/>
+  <text x="128" y="350" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#17201c">Turn on CC Blocker</text>
+  <text x="128" y="369" font-family="Inter, Arial, sans-serif" font-size="11" fill="#66736d">Only creates a blocker in this tab.</text>
+  <rect x="284" y="343" width="32" height="18" rx="9" fill="#c9c2b6"/>
+  <circle cx="293" cy="352" r="7" fill="#ffffff"/>
+
+  <rect x="112" y="404" width="216" height="52" rx="10" fill="#f7f4ee" stroke="#dfd8cd"/>
+  <text x="128" y="427" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#17201c">Remember layout</text>
+  <text x="128" y="446" font-family="Inter, Arial, sans-serif" font-size="11" fill="#66736d">Restore last blockers only when on.</text>
+  <rect x="284" y="420" width="32" height="18" rx="9" fill="#c9c2b6"/>
+  <circle cx="293" cy="429" r="7" fill="#ffffff"/>
+
+  <rect x="112" y="480" width="48" height="36" rx="7" fill="#eef8f4" stroke="#1d8a72"/>
+  <rect x="168" y="480" width="48" height="36" rx="7" fill="#fbf8f2" stroke="#dfd8cd"/>
+  <rect x="224" y="480" width="48" height="36" rx="7" fill="#fbf8f2" stroke="#dfd8cd"/>
+  <rect x="280" y="480" width="48" height="36" rx="7" fill="#fbf8f2" stroke="#dfd8cd"/>
+  <text x="126" y="503" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="700" fill="#0e4f41">Maze</text>
+  <text x="182" y="503" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="700" fill="#66736d">Frost</text>
+  <text x="239" y="503" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="700" fill="#66736d">Focus</text>
+  <text x="294" y="503" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="700" fill="#66736d">Noise</text>
+
+  <rect x="450" y="134" width="320" height="500" rx="18" fill="#ffffff" stroke="#dfd8cd" filter="url(#shadow)"/>
+  <text x="478" y="174" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="760" fill="#17201c">2. Current tab active</text>
+  <text x="478" y="200" font-family="Inter, Arial, sans-serif" font-size="13" fill="#66736d">Blocker appears only after explicit turn-on</text>
+
+  <rect x="482" y="232" width="256" height="184" rx="12" fill="#111827"/>
+  <rect x="500" y="252" width="220" height="126" rx="8" fill="#334155"/>
+  <rect x="528" y="332" width="164" height="28" rx="5" fill="#0f172a" opacity="0.82"/>
+  <text x="548" y="351" font-family="Inter, Arial, sans-serif" font-size="13" fill="#f8fafc">Subtitle line is hidden</text>
+
+  <rect x="510" y="328" width="200" height="42" rx="6" fill="rgba(18,18,20,0.9)" stroke="rgba(255,255,255,0.18)"/>
+  <rect x="508" y="308" width="134" height="30" rx="6" fill="rgba(18,18,20,0.9)" stroke="rgba(255,255,255,0.18)"/>
+  <circle cx="652" cy="318" r="12" fill="rgba(18,18,20,0.9)" stroke="rgba(255,255,255,0.18)"/>
+  <circle cx="682" cy="318" r="12" fill="rgba(18,18,20,0.9)" stroke="rgba(255,255,255,0.18)"/>
+  <text x="648" y="323" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="760" fill="#ffffff">+</text>
+  <text x="678" y="323" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="760" fill="#ffffff">x</text>
+  <text x="524" y="329" font-family="Inter, Arial, sans-serif" font-size="11" fill="#ffffff">tools</text>
+
+  <rect x="506" y="454" width="210" height="94" rx="12" fill="#f8fafc" stroke="#d7dee8"/>
+  <text x="526" y="482" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="760" fill="#17201c">Expected behavior</text>
+  <text x="526" y="506" font-family="Inter, Arial, sans-serif" font-size="12" fill="#475569">Only this tab gets a blocker.</text>
+  <text x="526" y="528" font-family="Inter, Arial, sans-serif" font-size="12" fill="#475569">Other tabs remain unchanged.</text>
+
+  <rect x="840" y="134" width="320" height="500" rx="18" fill="#ffffff" stroke="#dfd8cd" filter="url(#shadow)"/>
+  <text x="868" y="174" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="760" fill="#17201c">3. Temporary hidden</text>
+  <text x="868" y="200" font-family="Inter, Arial, sans-serif" font-size="13" fill="#66736d">Double-click restores only after prior turn-on</text>
+
+  <rect x="872" y="232" width="256" height="184" rx="12" fill="#111827"/>
+  <rect x="890" y="252" width="220" height="126" rx="8" fill="#334155"/>
+  <rect x="918" y="332" width="164" height="28" rx="5" fill="#0f172a" opacity="0.82"/>
+  <text x="939" y="351" font-family="Inter, Arial, sans-serif" font-size="13" fill="#f8fafc">Subtitle visible again</text>
+  <rect x="906" y="444" width="190" height="52" rx="26" fill="#eef8f4" stroke="#1d8a72"/>
+  <text x="954" y="475" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="760" fill="#0e4f41">Double-click</text>
+  <path d="M1002 416 C1002 424 1002 432 1002 440" stroke="#1d8a72" stroke-width="3" fill="none" marker-end="url(#arrow)"/>
+
+  <rect x="886" y="526" width="226" height="54" rx="12" fill="#fef9c3" stroke="#eab308"/>
+  <text x="904" y="550" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="760" fill="#713f12">Guardrail</text>
+  <text x="904" y="569" font-family="Inter, Arial, sans-serif" font-size="11" fill="#713f12">A never-enabled tab cannot create blocker by double-click.</text>
+
+  <path d="M386 376 C410 376 422 376 444 376" stroke="#4b5563" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+  <text x="392" y="356" font-family="Inter, Arial, sans-serif" font-size="12" fill="#4b5563">Turn on</text>
+  <path d="M776 376 C800 376 812 376 834 376" stroke="#4b5563" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+  <text x="792" y="356" font-family="Inter, Arial, sans-serif" font-size="12" fill="#4b5563">Click x</text>
+
+  <rect x="60" y="672" width="1100" height="46" rx="12" fill="#17201c"/>
+  <text x="88" y="701" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff">Principle: extension icon opens controls; Turn on creates blocker in current tab; double-click only restores a hidden blocker in that same tab.</text>
+</svg>
+</whiteboard>
+<table>
+  <thead>
+    <tr>
+      <th background-color="light-gray">交互点</th>
+      <th background-color="light-gray">用户动作</th>
+      <th background-color="light-gray">系统反馈</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>插件图标</td>
+      <td>单击打开 popup</td>
+      <td>仅显示控制面板，不自动创建或唤回 blocker</td>
+    </tr>
+    <tr>
+      <td>Turn on CC Blocker</td>
+      <td>打开当前 tab 开关</td>
+      <td>仅在当前 active tab 创建一个居中 blocker</td>
+    </tr>
+    <tr>
+      <td>blocker 右上角 x</td>
+      <td>点击关闭</td>
+      <td>当前 tab 内暂时隐藏 blocker，保留双击唤回资格</td>
+    </tr>
+    <tr>
+      <td>页面双击</td>
+      <td>在同一 tab 双击页面</td>
+      <td>仅当该 tab 曾开启且当前隐藏时，唤回 blocker</td>
+    </tr>
+  </tbody>
+</table>
